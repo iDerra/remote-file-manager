@@ -1,51 +1,172 @@
-<div id="move-item-modal" class="modal" style="display: none;">
+<!-- Modal: Crear Nueva Carpeta -->
+<div id="create-folder-modal" class="modal">
+    <div class="modal-content modal-sm">
+        <div class="modal-header">
+            <h4><i class="fas fa-folder-plus" style="color: var(--primary);"></i> Nueva carpeta</h4>
+            <span class="modal-close-btn close-create-folder-modal" title="Cerrar">&times;</span>
+        </div>
+        <form action="{{ url_for('actions.create_folder', parent_folder_segment=current_path_for_forms) }}" method="post">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="modal-body">
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label for="new_folder_name_input">Nombre de la carpeta</label>
+                    <input type="text" id="new_folder_name_input" name="new_folder_name" placeholder="Ej: Películas, Documentos..." required>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary close-create-folder-modal">Cancelar</button>
+                <button type="submit" class="btn btn-primary"><i class="fas fa-plus"></i> Crear carpeta</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal: Subir Archivos / Carpeta -->
+<div id="upload-modal" class="modal">
     <div class="modal-content">
         <div class="modal-header">
-            <h4>Move Item: <span id="modal-item-name-display"></span></h4>
-            <span class="modal-close-btn" title="Close">&times;</span>
+            <h4><i class="fas fa-cloud-upload-alt" style="color: var(--primary);"></i> Subir contenido</h4>
+            <span class="modal-close-btn close-upload-modal" title="Cerrar">&times;</span>
         </div>
         <div class="modal-body">
-            <p>Select destination folder:</p>
+            <div class="modal-subtabs">
+                <button type="button" class="modal-subtab-btn active" data-upload-pane="upload-pane-files">
+                    <i class="fas fa-file-upload"></i> Subir archivos
+                </button>
+                <button type="button" class="modal-subtab-btn" data-upload-pane="upload-pane-folder">
+                    <i class="fas fa-folder-open"></i> Subir carpeta
+                </button>
+            </div>
+
+            <div id="upload-pane-files" class="upload-pane">
+                <form id="upload-files-form" action="{{ url_for('files.upload_files', destination_folder_segment=current_path_for_forms) }}" method="post" enctype="multipart/form-data">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="form-group">
+                        <div class="custom-file-input-wrapper">
+                            <input type="file" id="files-upload-input-files" name="files_to_upload" multiple required>
+                            <label for="files-upload-input-files" class="custom-file-label">
+                                <i class="fas fa-cloud-upload-alt"></i>
+                                <span class="file-chosen-text">Arrastra archivos aquí o haz clic para seleccionar...</span>
+                                <small class="text-muted-sm">Subida optimizada en bloques de 8 MB</small>
+                            </label>
+                        </div>
+                    </div>
+                    <div style="display: flex; justify-content: flex-end; gap: 10px;">
+                        <button type="button" class="btn btn-secondary close-upload-modal">Cancelar</button>
+                        <button type="submit" class="btn btn-primary"><i class="fas fa-upload"></i> Iniciar subida</button>
+                    </div>
+                </form>
+            </div>
+
+            <div id="upload-pane-folder" class="upload-pane" style="display: none;">
+                <form id="upload-folder-form" action="{{ url_for('files.upload_files', destination_folder_segment=current_path_for_forms) }}" method="post" enctype="multipart/form-data">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="form-group">
+                        <div class="custom-file-input-wrapper">
+                            <input type="file" id="files-upload-input-folder" name="files_to_upload" multiple required webkitdirectory directory>
+                            <label for="files-upload-input-folder" class="custom-file-label">
+                                <i class="fas fa-folder-plus"></i>
+                                <span class="file-chosen-text">Selecciona una carpeta completa...</span>
+                                <small class="text-muted-sm">Se conservará la estructura de subcarpetas</small>
+                            </label>
+                        </div>
+                    </div>
+                    <div style="display: flex; justify-content: flex-end; gap: 10px;">
+                        <button type="button" class="btn btn-secondary close-upload-modal">Cancelar</button>
+                        <button type="submit" class="btn btn-primary"><i class="fas fa-upload"></i> Subir carpeta</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Mover Elementos -->
+<div id="move-item-modal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h4><i class="fas fa-share-square" style="color: var(--primary);"></i> Mover: <span id="modal-item-name-display"></span></h4>
+            <span class="modal-close-btn" title="Cerrar">&times;</span>
+        </div>
+        <div class="modal-body">
+            <p class="text-muted-sm">Navega hasta la carpeta de destino y pulsa «Mover aquí»:</p>
             <div id="modal-folder-list-container" class="folder-list-container">
-                <p class="loading-text">Loading folders...</p>
+                <p class="loading-text">Cargando carpetas...</p>
             </div>
         </div>
         <div class="modal-footer">
-            <button id="modal-move-cancel-btn" class="btn btn-secondary">Cancel</button>
-            <button id="modal-move-confirm-btn" class="btn btn-primary">Move Here</button>
+            <button type="button" id="modal-move-cancel-btn" class="btn btn-secondary">Cancelar</button>
+            <button type="button" id="modal-move-confirm-btn" class="btn btn-primary">Mover aquí</button>
         </div>
     </div>
 </div>
 
-<div id="torrent-folder-modal" class="modal" style="display: none;">
+<!-- Modal: Carpeta Destino de Torrent -->
+<div id="torrent-folder-modal" class="modal">
     <div class="modal-content">
         <div class="modal-header">
-            <h4>Select Destination</h4>
-            <span class="modal-close-btn" id="close-torrent-folder-btn" title="Close">&times;</span>
+            <h4><i class="fas fa-folder-open" style="color: var(--primary);"></i> Carpeta de descarga</h4>
+            <span class="modal-close-btn" id="close-torrent-folder-btn" title="Cerrar">&times;</span>
         </div>
         <div class="modal-body">
-            <p>Choose the folder where the torrent will be downloaded:</p>
+            <p class="text-muted-sm">Elige la carpeta donde Transmission guardará el torrent:</p>
             <div id="torrent-folder-list-container" class="folder-list-container">
-                <p class="loading-text">Loading folders...</p>
+                <p class="loading-text">Cargando carpetas...</p>
             </div>
         </div>
         <div class="modal-footer">
-            <button type="button" id="cancel-torrent-folder-btn" class="btn btn-secondary">Cancel</button>
-            <button type="button" id="confirm-torrent-folder-btn" class="btn btn-primary" disabled>Accept</button>
+            <button type="button" id="cancel-torrent-folder-btn" class="btn btn-secondary">Cancelar</button>
+            <button type="button" id="confirm-torrent-folder-btn" class="btn btn-primary" disabled>Aceptar</button>
         </div>
     </div>
 </div>
 
-<div id="video-player-modal" class="modal" style="display: none; z-index: 9999;">
-    <div class="modal-content" style="max-width: 900px; width: 95%; background-color: #1a1a1a; border: 1px solid #333;">
-        <div class="modal-header" style="background-color: #111; border-bottom: 1px solid #333; color: white;">
-            <h4><i class="fas fa-film"></i> <span id="video-modal-title" style="margin-left: 10px;"></span></h4>
-            <span class="modal-close-btn" id="close-video-player-btn" title="Close" style="color: white;">&times;</span>
+<!-- Modal: Reproductor de Vídeo -->
+<div id="video-player-modal" class="modal" style="z-index: 9999;">
+    <div class="modal-content modal-lg video-modal-content">
+        <div class="modal-header">
+            <h4><i class="fas fa-film" style="color: #a855f7;"></i> <span id="video-modal-title"></span></h4>
+            <span class="modal-close-btn" id="close-video-player-btn" title="Cerrar">&times;</span>
         </div>
-        <div class="modal-body" style="padding: 0; background: #000; text-align: center; display: flex; align-items: center; justify-content: center;">
-            <video id="main-video-player" controls crossorigin="anonymous" preload="metadata" style="width: 100%; max-height: 75vh; outline: none; background: #000;">
-                Your browser does not support the HTML5 video element.
+        <div class="modal-body video-modal-body">
+            <video id="main-video-player" controls crossorigin="anonymous" preload="metadata">
+                Tu navegador no soporta la reproducción de vídeo HTML5.
             </video>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Confirmación reutilizable -->
+<div id="confirm-modal" class="modal" style="z-index: 10020;">
+    <div class="modal-content modal-sm">
+        <div class="modal-header">
+            <h4 id="confirm-modal-title">Confirmar</h4>
+            <span class="modal-close-btn" id="confirm-modal-close" title="Cerrar">&times;</span>
+        </div>
+        <div class="modal-body">
+            <p id="confirm-modal-message" style="color: var(--text-secondary); line-height: 1.55;"></p>
+        </div>
+        <div class="modal-footer">
+            <button type="button" id="confirm-modal-cancel" class="btn btn-secondary">Cancelar</button>
+            <button type="button" id="confirm-modal-ok" class="btn btn-primary">Confirmar</button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Prompt reutilizable (Renombrar) -->
+<div id="prompt-modal" class="modal" style="z-index: 10020;">
+    <div class="modal-content modal-sm">
+        <div class="modal-header">
+            <h4 id="prompt-modal-title">Editar</h4>
+            <span class="modal-close-btn" id="prompt-modal-close" title="Cerrar">&times;</span>
+        </div>
+        <div class="modal-body">
+            <p id="prompt-modal-message" class="text-muted-sm" style="margin-bottom: 10px;"></p>
+            <input type="text" id="prompt-modal-input" autocomplete="off">
+        </div>
+        <div class="modal-footer">
+            <button type="button" id="prompt-modal-cancel" class="btn btn-secondary">Cancelar</button>
+            <button type="button" id="prompt-modal-ok" class="btn btn-primary">Guardar</button>
         </div>
     </div>
 </div>

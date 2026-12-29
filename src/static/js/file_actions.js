@@ -54,7 +54,9 @@ document.addEventListener('DOMContentLoaded', function () {
         const anyChecked = selectedCheckboxes.length > 0;
 
         if (bulkActionsContainer) {
-            bulkActionsContainer.style.display = anyChecked ? 'block' : 'none';
+            bulkActionsContainer.style.display = anyChecked ? 'flex' : 'none';
+            const countEl = document.getElementById('bulk-selected-count');
+            if (countEl) countEl.textContent = `${selectedCheckboxes.length} seleccionado(s)`;
         }
 
         if (selectAllCheckbox) {
@@ -96,14 +98,7 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     if (deleteSelectedBtn) {
-        deleteSelectedBtn.addEventListener('click', function () {
-            /**
-             * Handles the click event for the "Delete Selected" button.
-             * Gathers all selected item paths and their display names.
-             * Prompts the user for confirmation before sending a POST request
-             * to the server to delete the items. Reloads the page on success.
-             * Displays an error message on failure.
-             */
+        deleteSelectedBtn.addEventListener('click', async function () {
             const selectedItemsPaths = Array.from(itemCheckboxes)
                 .filter(checkbox => checkbox.checked)
                 .map(checkbox => checkbox.value);
@@ -113,16 +108,24 @@ document.addEventListener('DOMContentLoaded', function () {
                 .map(checkbox => checkbox.dataset.name);
 
             if (selectedItemsPaths.length === 0) {
-                alert('Please select at least one item to remove.');
+                showToast('Selecciona al menos un elemento para eliminar.', 'warning');
                 return;
             }
 
-            const confirmationMessage = `Are you sure you want to delete the following ${selectedItemsPaths.length} element(s)?:\n\n${selectedItemsNames.slice(0, 10).join('\n')}${selectedItemsPaths.length > 10 ? '\n...and ' + (selectedItemsPaths.length - 10) + ' more.' : ''}\n\nTHIS ACTION IS IRREVERSIBLE.`;
+            const preview = selectedItemsNames.slice(0, 6).join(', ') +
+                (selectedItemsPaths.length > 6 ? ` y ${selectedItemsPaths.length - 6} más` : '');
 
-            if (confirm(confirmationMessage)) {
+            const ok = await showConfirmModal({
+                title: `Eliminar ${selectedItemsPaths.length} elemento(s)`,
+                message: `¿Seguro que quieres eliminar: ${preview}? Esta acción es irreversible.`,
+                confirmText: 'Eliminar seleccionados',
+                danger: true,
+            });
+
+            if (ok) {
                 const deleteUrl = deleteSelectedBtn.dataset.deleteUrl;
                 if (!deleteUrl) {
-                    alert('Error: The URL for the delete action could not be found.');
+                    showToast('No se encontró la URL de eliminación.', 'danger');
                     return;
                 }
 
@@ -137,22 +140,16 @@ document.addEventListener('DOMContentLoaded', function () {
                 .then(response => {
                     if (!response.ok) {
                         return response.json().then(errData => {
-                            let serverMessage = `Server error: ${response.status} ${response.statusText}`;
-                            if (errData && errData.message) serverMessage = errData.message;
-                            throw new Error(serverMessage);
-                        }).catch((e) => {
-                            if (e instanceof Error && e.message.startsWith("Server error:")) throw e;
-                            throw new Error(`Server error: ${response.status} ${response.statusText}. Could not parse error details.`);
+                            throw new Error((errData && errData.message) || `Error ${response.status}`);
                         });
                     }
-                    return response.json(); 
+                    return response.json();
                 })
-                .then(data => {
+                .then(() => {
                     window.location.reload();
                 })
                 .catch(error => {
-                    console.error('Error in multiple deletion:', error);
-                    alert(`Error during operation: ${error.message}`);
+                    showToast(`Error al eliminar: ${error.message}`, 'danger');
                 });
             }
         });

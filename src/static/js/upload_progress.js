@@ -76,16 +76,14 @@ document.addEventListener('DOMContentLoaded', function() {
             filesDropLabel.addEventListener(evtName, function(e) {
                 e.preventDefault();
                 e.stopPropagation();
-                filesDropLabel.style.borderColor = '#2563eb';
-                filesDropLabel.style.backgroundColor = '#eff6ff';
+                filesDropLabel.classList.add('drag-active');
             });
         });
         ['dragleave', 'drop'].forEach(evtName => {
             filesDropLabel.addEventListener(evtName, function(e) {
                 e.preventDefault();
                 e.stopPropagation();
-                filesDropLabel.style.borderColor = '';
-                filesDropLabel.style.backgroundColor = '';
+                filesDropLabel.classList.remove('drag-active');
             });
         });
         filesDropLabel.addEventListener('drop', function(e) {
@@ -106,9 +104,17 @@ document.addEventListener('DOMContentLoaded', function() {
 
         const files = fileInputElement.files;
         if (files.length === 0) {
-            alert('Por favor, selecciona al menos un archivo o carpeta para subir.');
+            if (typeof showToast === 'function') {
+                showToast('Selecciona al menos un archivo o carpeta para subir.', 'warning');
+            } else {
+                alert('Por favor, selecciona al menos un archivo o carpeta para subir.');
+            }
             return;
         }
+
+        // Cerrar modal de subida para mostrar el panel de progreso en vivo
+        const uploadModal = document.getElementById('upload-modal');
+        if (uploadModal) uploadModal.style.display = 'none';
 
         uploadCancelled = false;
         activeXhr = null;

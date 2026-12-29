@@ -1,95 +1,100 @@
 <div id="tab-disk" class="tab-content">
-    <div class="action-forms-container">
-        <div class="action-card" style="flex: 100%; max-width: 820px; margin: 0 auto;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
-                <h3 style="margin-bottom: 0;"><i class="fas fa-chart-pie icon"></i> Estado del Almacenamiento</h3>
-                <button type="button" class="btn btn-secondary" onclick="refreshDiskInfo()" style="padding: 6px 12px; font-size: 0.85rem;">
+    <div class="dashboard-stack">
+        <!-- Tarjeta 1: Almacenamiento Externo -->
+        <div class="card">
+            <div class="card-header">
+                <h3 class="card-title"><i class="fas fa-hdd"></i> Disco duro externo</h3>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="refreshDiskInfo()">
                     <i class="fas fa-sync-alt"></i> Actualizar
                 </button>
             </div>
-            
-            <div id="disk-info-content" style="text-align: center; padding: 30px 0;">
-                <p class="loading-text" style="color: #6c757d;"><i class="fas fa-spinner fa-spin"></i> Analizando disco...</p>
+
+            <div id="disk-info-content" class="loading-text">
+                <i class="fas fa-spinner fa-spin"></i> Analizando disco y sistema...
             </div>
-            
-            <div id="disk-info-data" style="display: none; padding: 10px 20px;">
-                <div style="display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 1.1em; font-weight: 500; color: #495057;">
-                    <span id="disk-used-text"><i class="fas fa-database" style="color: #007bff;"></i> Usado: 0 GB</span>
-                    <span id="disk-free-text"><i class="fas fa-check-circle" style="color: #28a745;"></i> Libre: 0 GB</span>
+
+            <div id="disk-info-data" style="display: none;">
+                <div class="storage-summary-row">
+                    <span id="disk-used-text">Usado: 0 GB</span>
+                    <span class="text-muted-sm">Capacidad total: <strong id="disk-total-text">0 GB</strong></span>
+                    <span id="disk-free-text" style="color: var(--success-text);">Libre: 0 GB</span>
                 </div>
-                
-                <div class="progress-bar-container" style="height: 30px; margin-bottom: 20px; background-color: #e9ecef; border-radius: 6px; box-shadow: inset 0 1px 3px rgba(0,0,0,0.1);">
-                    <div id="disk-progress-bar" class="progress-bar-fill" style="width: 0%; line-height: 30px; background-color: #007bff; font-size: 1em; font-weight: bold; color: white; transition: width 0.8s ease-in-out;">0%</div>
+
+                <div class="progress-bar-container progress-bar-lg">
+                    <div id="disk-progress-bar" class="progress-bar-fill" style="width: 0%;">0%</div>
                 </div>
-                
-                <div style="text-align: center; color: #6c757d; border-top: 1px solid #e9ecef; padding-top: 15px; margin-bottom: 20px;">
-                    <p style="margin: 0; font-size: 1.05em;"><strong>Capacidad Total:</strong> <span id="disk-total-text">0 GB</span></p>
-                </div>
-                
-                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 20px; text-align: left; background: #f8f9fa; padding: 20px; border-radius: 8px; border: 1px solid #dee2e6;">
-                    <div style="background: white; padding: 12px; border-radius: 6px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); position: relative;">
-                        <div style="color: #6c757d; font-size: 0.85em; text-transform: uppercase; font-weight: bold;"><i class="fas fa-microchip"></i> Dispositivo</div>
-                        <div style="color: #212529; font-weight: 500; margin-top: 8px; font-size: 1.05em;">
-                            <span id="hw-device">-</span> <span id="hw-fs" style="font-size: 0.8em; background: #e9ecef; padding: 3px 6px; border-radius: 4px; margin-left: 5px; color: #495057;">-</span>
+
+                <div class="telemetry-grid">
+                    <div class="metric-tile">
+                        <div class="metric-label"><i class="fas fa-microchip"></i> Dispositivo</div>
+                        <div class="metric-value">
+                            <span id="hw-device">-</span>
+                            <span id="hw-fs" class="badge badge-neutral">-</span>
                         </div>
-                        <div id="hw-model" style="font-size: 0.82em; color: #6c757d; margin-top: 4px;"></div>
-                        <div style="margin-top: 6px;">
-                            <span id="hw-rw-status" style="font-size: 0.75em; padding: 3px 8px; border-radius: 12px; font-weight: bold;">-</span>
+                        <div id="hw-model" class="metric-sub"></div>
+                        <div style="margin-top: 8px;">
+                            <span id="hw-rw-status" class="badge badge-neutral">-</span>
                         </div>
                     </div>
-                    <div style="background: white; padding: 12px; border-radius: 6px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
-                        <div style="color: #6c757d; font-size: 0.85em; text-transform: uppercase; font-weight: bold;"><i class="fas fa-thermometer-half"></i> Salud S.M.A.R.T.</div>
-                        <div style="color: #212529; font-weight: 500; margin-top: 8px; font-size: 1.05em;">
-                            <span id="hw-health">-</span>
-                            <span id="hw-temp" style="margin-left: 10px; font-weight: bold;">-</span>
+
+                    <div class="metric-tile">
+                        <div class="metric-label"><i class="fas fa-heartbeat"></i> Salud S.M.A.R.T.</div>
+                        <div class="metric-value">
+                            <span id="hw-health" class="badge badge-neutral">-</span>
+                            <span id="hw-temp">-</span>
                         </div>
-                        <div id="hw-smart-extra" style="font-size: 0.82em; color: #495057; margin-top: 6px; line-height: 1.4;"></div>
+                        <div id="hw-smart-extra" class="metric-sub"></div>
                     </div>
-                    <div style="background: white; padding: 12px; border-radius: 6px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
-                        <div style="color: #6c757d; font-size: 0.85em; text-transform: uppercase; font-weight: bold;"><i class="fas fa-bolt"></i> Energía del Motor</div>
-                        <div style="color: #212529; font-weight: 500; margin-top: 8px; font-size: 1.05em;">
+
+                    <div class="metric-tile">
+                        <div class="metric-label"><i class="fas fa-bolt"></i> Energía del motor</div>
+                        <div class="metric-value">
                             <span id="hw-power">-</span>
                         </div>
-                        <div style="font-size: 0.8em; color: #888; margin-top: 6px; line-height: 1.3;">
-                            Indica si los platos están girando. A menudo es "Desconocido" por limitaciones de las carcasas USB.
+                        <div class="metric-sub">
+                            Indica si los platos están girando o en reposo (algunas carcasas USB no reportan este estado).
                         </div>
                     </div>
                 </div>
 
-                <!-- Estado de la Raspberry Pi -->
-                <div id="pi-status-section" style="margin-top: 20px; background: #f8f9fa; padding: 18px 20px; border-radius: 8px; border: 1px solid #dee2e6; display: none;">
-                    <h4 style="margin-bottom: 12px; color: #212529; font-size: 1rem;"><i class="fas fa-microchip" style="color: #2563eb;"></i> Estado de la Raspberry Pi</h4>
-                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px;">
-                        <div style="background: white; padding: 12px; border-radius: 6px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
-                            <div style="color: #6c757d; font-size: 0.8em; text-transform: uppercase; font-weight: bold;">CPU / Carga</div>
-                            <div id="pi-cpu-temp" style="font-size: 1.15em; font-weight: 600; margin-top: 6px;">-</div>
-                            <div id="pi-load" style="font-size: 0.8em; color: #6c757d; margin-top: 4px;"></div>
-                            <div id="pi-uptime" style="font-size: 0.8em; color: #6c757d; margin-top: 2px;"></div>
-                        </div>
-                        <div style="background: white; padding: 12px; border-radius: 6px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
-                            <div style="color: #6c757d; font-size: 0.8em; text-transform: uppercase; font-weight: bold;">Memoria RAM</div>
-                            <div id="pi-ram-text" style="font-size: 0.9em; font-weight: 500; margin-top: 6px;">-</div>
-                            <div class="progress-bar-container" style="height: 12px; margin-top: 8px;">
-                                <div id="pi-ram-bar" class="progress-bar-fill" style="width: 0%; line-height: 12px; font-size: 0.65rem;">0%</div>
-                            </div>
-                        </div>
-                        <div style="background: white; padding: 12px; border-radius: 6px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
-                            <div style="color: #6c757d; font-size: 0.8em; text-transform: uppercase; font-weight: bold;">microSD (Sistema /)</div>
-                            <div id="pi-sd-text" style="font-size: 0.9em; font-weight: 500; margin-top: 6px;">-</div>
-                            <div class="progress-bar-container" style="height: 12px; margin-top: 8px;">
-                                <div id="pi-sd-bar" class="progress-bar-fill" style="width: 0%; line-height: 12px; font-size: 0.65rem;">0%</div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <div style="margin-top: 20px; text-align: right; border-top: 1px solid #e9ecef; padding-top: 15px; display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap;">
-                    <button class="btn btn-outline-warning" onclick="cleanOrphanParts()" id="btn-clean-parts">
+                <div class="maintenance-bar">
+                    <button type="button" class="btn btn-outline-warning btn-sm" onclick="cleanOrphanParts()" id="btn-clean-parts">
                         <i class="fas fa-broom"></i> Limpiar temporales (.part y ZIPs)
                     </button>
-                    <button class="btn btn-outline-danger" onclick="safeEjectDisk()" id="btn-eject-disk">
+                    <button type="button" class="btn btn-outline-danger btn-sm" onclick="safeEjectDisk()" id="btn-eject-disk">
                         <i class="fas fa-eject"></i> Extraer disco con seguridad
                     </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tarjeta 2: Estado de la Raspberry Pi -->
+        <div id="pi-status-section" class="card" style="display: none;">
+            <div class="card-header" style="margin-bottom: 6px;">
+                <h3 class="card-title"><i class="fas fa-microchip"></i> Estado de la Raspberry Pi 4</h3>
+            </div>
+            <div class="telemetry-grid">
+                <div class="metric-tile">
+                    <div class="metric-label"><i class="fas fa-thermometer-half"></i> CPU y actividad</div>
+                    <div class="metric-value" id="pi-cpu-temp">-</div>
+                    <div class="metric-sub" id="pi-load"></div>
+                    <div class="metric-sub" id="pi-uptime"></div>
+                </div>
+
+                <div class="metric-tile">
+                    <div class="metric-label"><i class="fas fa-memory"></i> Memoria RAM</div>
+                    <div class="metric-sub" id="pi-ram-text" style="font-weight: 600; color: var(--text-primary); margin-top: 8px;">-</div>
+                    <div class="progress-bar-container" style="margin-top: 10px;">
+                        <div id="pi-ram-bar" class="progress-bar-fill" style="width: 0%;">0%</div>
+                    </div>
+                </div>
+
+                <div class="metric-tile">
+                    <div class="metric-label"><i class="fas fa-sd-card"></i> microSD (Sistema /)</div>
+                    <div class="metric-sub" id="pi-sd-text" style="font-weight: 600; color: var(--text-primary); margin-top: 8px;">-</div>
+                    <div class="progress-bar-container" style="margin-top: 10px;">
+                        <div id="pi-sd-bar" class="progress-bar-fill" style="width: 0%;">0%</div>
+                    </div>
                 </div>
             </div>
         </div>

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}File Manager - /{{ current_path_display }}{% endblock %}
+{% block title %}Pi NAS — /{{ current_path_display }}{% endblock %}
 
 {% block header %}
     {% include "partials/header.html" %}
@@ -9,10 +9,18 @@
 {% block content %}
     <div class="tabs-container">
         <div class="tab-buttons">
-            <button class="tab-btn active" data-tab="tab-files"><i class="fas fa-folder-open"></i> Gestor de Archivos</button>
-            <button class="tab-btn" data-tab="tab-torrents"><i class="fas fa-download"></i> Descargas Torrent</button>
-            <button class="tab-btn" data-tab="tab-services"><i class="fas fa-server"></i> Servidor Multimedia</button>
-            <button class="tab-btn" data-tab="tab-disk"><i class="fas fa-hdd"></i> Info del Disco</button>
+            <button type="button" class="tab-btn active" data-tab="tab-files">
+                <i class="fas fa-folder-open"></i> Archivos
+            </button>
+            <button type="button" class="tab-btn" data-tab="tab-torrents">
+                <i class="fas fa-magnet"></i> Torrents
+            </button>
+            <button type="button" class="tab-btn" data-tab="tab-services">
+                <i class="fas fa-tv"></i> DLNA
+            </button>
+            <button type="button" class="tab-btn" data-tab="tab-disk">
+                <i class="fas fa-hdd"></i> Sistema y Disco
+            </button>
         </div>
     </div>
 
@@ -29,16 +37,17 @@
 {% endblock %}
 
 {% block scripts %}
-    <!-- Variables globales de JS pasadas desde Jinja -->
     <script>
         var moveMultipleItemsApiUrl = "{{ url_for('actions.move_multiple_items') }}";
         var prepareZipApiUrl = "{{ url_for('files.prepare_multiple_files_zip') }}";
     </script>
-    
-    <!-- Carga de Scripts -->
+
+    <script src="{{ url_for('static', filename='js/ui_feedback.js') }}"></script>
     <script src="{{ url_for('static', filename='js/upload_progress.js') }}"></script>
     <script src="{{ url_for('static', filename='js/move_modal.js') }}"></script>
     <script src="{{ url_for('static', filename='js/file_actions.js') }}"></script>
-    
-    {% include "partials/scripts.html" %}
+    <script src="{{ url_for('static', filename='js/torrents.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/services.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/disk.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/video_player.js') }}"></script>
 {% endblock %}

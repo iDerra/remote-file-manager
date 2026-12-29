@@ -1,236 +1,239 @@
 <div id="tab-files" class="tab-content active">
-    <div class="navigation-controls" style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; background: var(--bg-surface); padding: 12px 16px; border-radius: var(--radius-lg); box-shadow: var(--shadow-sm);">
-        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+    <!-- Barra de herramientas compacta: Breadcrumbs + Buscador + Acciones rápidas -->
+    <div class="explorer-toolbar">
+        <div class="toolbar-left">
             {% if parent_path_url %}
-            <a href="{{ parent_path_url }}" class="btn btn-secondary back-button" title="Subir un nivel" style="padding: 6px 10px;">
+            <a href="{{ parent_path_url }}" class="btn btn-secondary btn-sm" title="Subir un nivel">
                 <i class="fas fa-arrow-left"></i>
             </a>
             {% endif %}
-            <nav aria-label="breadcrumb" style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 0.95rem;">
+            <nav class="breadcrumbs" aria-label="Ruta actual">
                 {% for crumb in breadcrumbs %}
-                    {% if not loop.first %}<span style="color: var(--text-muted);">/</span>{% endif %}
+                    {% if not loop.first %}<span class="crumb-sep"><i class="fas fa-chevron-right"></i></span>{% endif %}
                     {% if loop.last %}
-                        <span style="font-weight: 600; color: var(--text-primary);">{{ crumb.name }}</span>
+                        <span class="crumb-current">{{ crumb.name }}</span>
                     {% else %}
-                        <a href="{{ crumb.url }}">{{ crumb.name }}</a>
+                        <a href="{{ crumb.url }}">{% if loop.first %}<i class="fas fa-home"></i> {% endif %}{{ crumb.name }}</a>
                     {% endif %}
                 {% endfor %}
             </nav>
         </div>
 
-        <form method="get" action="{{ url_for('browse.browse_directory', subpath=raw_subpath) if raw_subpath else url_for('browse.browse_directory') }}" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-            <input type="text" name="q" value="{{ search_query or '' }}" placeholder="Buscar archivo o carpeta..." style="width: 220px; padding: 7px 10px;">
-            <label style="display: inline-flex; align-items: center; gap: 4px; font-size: 0.85rem; color: var(--text-secondary); cursor: pointer;">
-                <input type="checkbox" name="recursive" value="1" {% if search_recursive %}checked{% endif %}> Subcarpetas
-            </label>
-            <button type="submit" class="btn btn-primary" style="padding: 7px 12px;"><i class="fas fa-search"></i></button>
-            {% if search_query %}
-            <a href="{{ url_for('browse.browse_directory', subpath=raw_subpath) if raw_subpath else url_for('browse.browse_directory') }}" class="btn btn-secondary" style="padding: 7px 10px;" title="Limpiar búsqueda"><i class="fas fa-times"></i></a>
-            {% endif %}
-        </form>
+        <div class="toolbar-right">
+            <form method="get" action="{{ url_for('browse.browse_directory', subpath=raw_subpath) if raw_subpath else url_for('browse.browse_directory') }}" class="search-form">
+                <div class="search-input-wrap">
+                    <i class="fas fa-search"></i>
+                    <input type="search" name="q" value="{{ search_query or '' }}" placeholder="Buscar aquí...">
+                </div>
+                <label class="recursive-toggle" title="Incluir subcarpetas en la búsqueda">
+                    <input type="checkbox" name="recursive" value="1" {% if search_recursive %}checked{% endif %}>
+                    <span>Subcarpetas</span>
+                </label>
+                <button type="submit" class="btn btn-secondary btn-sm" title="Buscar">
+                    <i class="fas fa-search"></i>
+                </button>
+                {% if search_query %}
+                <a href="{{ url_for('browse.browse_directory', subpath=raw_subpath) if raw_subpath else url_for('browse.browse_directory') }}" class="btn btn-outline-danger btn-sm" title="Limpiar búsqueda">
+                    <i class="fas fa-times"></i>
+                </a>
+                {% endif %}
+            </form>
+
+            <span class="toolbar-divider"></span>
+
+            <button type="button" id="open-create-folder-btn" class="btn btn-secondary btn-sm">
+                <i class="fas fa-folder-plus"></i> <span class="hide-mobile">Nueva carpeta</span>
+            </button>
+            <button type="button" id="open-upload-files-btn" class="btn btn-primary btn-sm">
+                <i class="fas fa-cloud-upload-alt"></i> <span>Subir</span>
+            </button>
+        </div>
     </div>
+
     {% if search_query %}
-    <div class="alert alert-warning" style="margin-bottom: 16px;">
-        Resultados para <strong>"{{ search_query }}"</strong> ({{ total_items }} encontrados){% if search_truncated %} — limitado a los primeros 100 resultados{% endif %}.
+    <div class="alert alert-info">
+        <span><i class="fas fa-search"></i> Resultados para <strong>«{{ search_query }}»</strong> ({{ total_items }} encontrados){% if search_truncated %} — limitado a los primeros 100{% endif %}.</span>
     </div>
     {% endif %}
-    
-    <div class="action-forms-container">
-        <div class="action-card">
-            <h3><i class="fas fa-folder-plus icon"></i> Create New Folder</h3>
-            <form action="{{ url_for('actions.create_folder', parent_folder_segment=current_path_for_forms) }}" method="post" class="styled-form">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <div class="form-group">
-                    <label for="new_folder_name_input">Folder name:</label>
-                    <input type="text" id="new_folder_name_input" name="new_folder_name" placeholder="E.g: Important Documents" required>
-                </div>
-                <button type="submit" class="btn btn-primary"><i class="fas fa-plus-circle"></i> Create Folder</button>
-            </form>
-        </div>
-        <div class="action-card">
-            <h3><i class="fas fa-file-upload icon"></i> Upload Files</h3>
-            <form id="upload-files-form" action="{{ url_for('files.upload_files', destination_folder_segment=current_path_for_forms) }}" method="post" enctype="multipart/form-data" class="styled-form">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <div class="form-group">
-                    <label for="files-upload-input-files">Select files:</label>
-                    <div class="custom-file-input-wrapper">
-                        <input type="file" id="files-upload-input-files" name="files_to_upload" multiple required>
-                        <label for="files-upload-input-files" class="custom-file-label">
-                            <i class="fas fa-file-import"></i> <span class="file-chosen-text">Choose files...</span>
-                        </label>
-                    </div>
-                </div>
-                <button type="submit" class="btn btn-primary"><i class="fas fa-cloud-upload-alt"></i> Upload Files</button>
-            </form>
-        </div>
-        
-        <div class="action-card">
-            <h3><i class="fas fa-folder-open icon"></i> Upload Folder</h3>
-            <form id="upload-folder-form" action="{{ url_for('files.upload_files', destination_folder_segment=current_path_for_forms) }}" method="post" enctype="multipart/form-data" class="styled-form">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <div class="form-group">
-                    <label for="files-upload-input-folder">Select a folder:</label>
-                    <div class="custom-file-input-wrapper">
-                        <input type="file" id="files-upload-input-folder" name="files_to_upload" multiple required webkitdirectory directory>
-                        <label for="files-upload-input-folder" class="custom-file-label">
-                            <i class="fas fa-folder-plus"></i> <span class="file-chosen-text">Choose folder...</span>
-                        </label>
-                    </div>
-                </div>
-                <button type="submit" class="btn btn-primary"><i class="fas fa-cloud-upload-alt"></i> Upload Folder</button>
-            </form>
-        </div>
-    </div>
-    
-    <div id="upload-progress-container" class="bulk-actions-container" style="display: none;">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-            <h4>Progreso de subida</h4>
-            <button type="button" id="cancel-upload-btn" class="btn btn-danger" style="display: none; padding: 4px 10px; font-size: 0.85rem;">
+
+    <!-- Panel de progreso de subida en vivo -->
+    <div id="upload-progress-container" class="bulk-actions-container upload-progress-panel" style="display: none;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+            <strong style="display: flex; align-items: center; gap: 8px;"><i class="fas fa-cloud-upload-alt" style="color: var(--primary);"></i> Progreso de subida</strong>
+            <button type="button" id="cancel-upload-btn" class="btn btn-outline-danger btn-sm" style="display: none;">
                 <i class="fas fa-times"></i> Cancelar
             </button>
         </div>
-        <div id="upload-progress-area"> 
-            <p id="file-count-text" style="margin-top:0; margin-bottom: 5px;"></p>
-            <div class="progress-bar-container">
-                <div id="progress-bar" class="progress-bar-fill">0%</div>
+        <div id="upload-progress-area">
+            <p id="file-count-text" class="text-muted-sm" style="margin-bottom: 8px;"></p>
+            <div class="progress-bar-container progress-bar-lg">
+                <div id="progress-bar" class="progress-bar-fill" style="width: 0%;">0%</div>
             </div>
-            <p id="upload-status-text" style="margin-top: 5px; margin-bottom: 10px;"></p>
-            <ul id="individual-file-status" style="list-style-type: none; padding-left: 0; max-height: 150px; overflow-y: auto; background-color: #f8f9fa; border: 1px solid #e9ecef; border-radius: 4px; padding:10px;"></ul>
+            <p id="upload-status-text" style="margin-top: 8px; font-size: 0.88rem;"></p>
+            <ul id="individual-file-status" class="upload-file-log"></ul>
         </div>
     </div>
-    
-    <div id="bulk-actions-container" class="bulk-actions-container" style="display:none; margin-bottom: 20px;">
-        <h4>Actions for selected:</h4>
+
+    <!-- Barra de acciones en lote -->
+    <div id="bulk-actions-container" class="bulk-actions-container" style="display: none;">
+        <div style="display: flex; align-items: center; gap: 10px;">
+            <span class="badge badge-info" id="bulk-selected-count">0 seleccionado(s)</span>
+        </div>
         <div class="bulk-actions-buttons-container">
-            <button id="download-selected-zip-btn" class="btn btn-primary" data-download-zip-url="{{ url_for('files.prepare_multiple_files_zip') }}">
-                <i class="fas fa-file-archive"></i> Download Selected as ZIP
+            <button type="button" id="download-selected-zip-btn" class="btn btn-secondary btn-sm" data-download-zip-url="{{ url_for('files.prepare_multiple_files_zip') }}">
+                <i class="fas fa-file-archive"></i> Descargar ZIP
             </button>
-            <button id="move-selected-btn" class="btn btn-primary" style="margin-right: 10px;">
-                <i class="fas fa-share-square"></i> Move Selected
+            <button type="button" id="move-selected-btn" class="btn btn-secondary btn-sm">
+                <i class="fas fa-share-square"></i> Mover
             </button>
-            <button id="delete-selected-btn" class="btn btn-danger" data-delete-url="{{ url_for('actions.delete_multiple_items') }}">
-                <i class="fas fa-trash-alt"></i> Delete Selected
+            <button type="button" id="delete-selected-btn" class="btn btn-danger btn-sm" data-delete-url="{{ url_for('actions.delete_multiple_items') }}">
+                <i class="fas fa-trash-alt"></i> Eliminar
             </button>
         </div>
     </div>
-    
-    <table>
-        <thead>
-            <tr>
-                <th style="width: 5%; text-align: center;"><input type="checkbox" id="select-all-checkbox" title="Select all/none"></th>
-                <th style="width: 35%;">Name</th>
-                <th style="width: 10%;">Size</th>
-                <th style="width: 15%;">Modified</th>
-                <th style="width: 35%;" class="actions-cell">Actions</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for item in items %}
-            <tr>
-                <td style="text-align: center;">
-                    <input type="checkbox" class="item-checkbox" name="selected_items" value="{{ item.id_path }}" data-name="{{ item.name|e }}">
-                </td>
-                <td>
-                    {% if item.is_dir %}
-                        <i class="fas fa-folder icon" style="color: #FFD700;"></i>
-                        <a href="{{ item.url }}">{{ item.name }}</a>
-                    {% else %}
-                        {% if item.is_video %}
-                            <i class="fas fa-file-video icon" style="color: #9b59b6;"></i>
-                            <a href="javascript:void(0);" class="video-toggle-link" data-index="{{ loop.index }}" data-id-path="{{ item.id_path }}" data-stream-url="{{ item.stream_url }}">{{ item.name }}</a>
-                        {% else %}
-                            <i class="fas fa-file icon" style="color: #6c757d;"></i>
-                            {{ item.name }}
-                        {% endif %}
-                    {% endif %}
-                </td>
-                <td>
-                    {% if item.is_dir %}
-                        <button type="button" class="btn calc-folder-size-btn" data-id-path="{{ item.id_path }}" title="Calculate real size" style="padding: 2px 8px; font-size: 0.8em; background-color: #e9ecef; border: 1px solid #ced4da; border-radius: 4px; cursor: pointer; color: #495057;">
-                            <i class="fas fa-search"></i> Calculate
-                        </button>
-                    {% else %}
-                        {% if item.size is not none %}
-                            {% if item.size < 1024 %}
-                                <span class="size">{{ item.size }} B</span>
-                            {% elif item.size < 1024*1024 %}
-                                <span class="size">{{ '%.2f' | format(item.size / 1024) }} KB</span>
-                            {% elif item.size < 1024*1024*1024 %}
-                                <span class="size">{{ '%.2f' | format(item.size / (1024*1024)) }} MB</span>
+
+    <!-- Tabla de archivos -->
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th style="width: 44px; text-align: center;">
+                        <input type="checkbox" id="select-all-checkbox" title="Seleccionar todo">
+                    </th>
+                    <th>Nombre</th>
+                    <th style="width: 120px;">Tamaño</th>
+                    <th class="col-modified" style="width: 170px;">Modificado</th>
+                    <th style="width: 185px; text-align: right;">Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in items %}
+                {% set ext = item.name.rsplit('.', 1)[-1].lower() if '.' in item.name else '' %}
+                <tr>
+                    <td style="text-align: center;">
+                        <input type="checkbox" class="item-checkbox" name="selected_items" value="{{ item.id_path }}" data-name="{{ item.name }}">
+                    </td>
+                    <td>
+                        <div class="item-name-cell">
+                            {% if item.is_dir %}
+                                <span class="item-icon dir"><i class="fas fa-folder"></i></span>
+                                <a href="{{ item.url }}" class="item-link">{{ item.name }}</a>
+                            {% elif item.is_video %}
+                                <span class="item-icon video"><i class="fas fa-film"></i></span>
+                                <a href="javascript:void(0);" class="item-link video-toggle-link" data-index="{{ loop.index }}" data-id-path="{{ item.id_path }}" data-stream-url="{{ item.stream_url }}">{{ item.name }}</a>
+                            {% elif ext in ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'bmp'] %}
+                                <span class="item-icon image"><i class="fas fa-image"></i></span>
+                                <span class="item-link">{{ item.name }}</span>
+                            {% elif ext in ['mp3', 'wav', 'flac', 'ogg', 'aac', 'm4a'] %}
+                                <span class="item-icon audio"><i class="fas fa-music"></i></span>
+                                <span class="item-link">{{ item.name }}</span>
+                            {% elif ext in ['zip', 'rar', '7z', 'tar', 'gz'] %}
+                                <span class="item-icon archive"><i class="fas fa-file-archive"></i></span>
+                                <span class="item-link">{{ item.name }}</span>
                             {% else %}
-                                <span class="size">{{ '%.2f' | format(item.size / (1024*1024*1024)) }} GB</span>
+                                <span class="item-icon file"><i class="fas fa-file-alt"></i></span>
+                                <span class="item-link">{{ item.name }}</span>
                             {% endif %}
+                        </div>
+                    </td>
+                    <td>
+                        {% if item.is_dir %}
+                            <button type="button" class="btn btn-secondary btn-sm calc-folder-size-btn" data-id-path="{{ item.id_path }}" title="Calcular tamaño real de la carpeta">
+                                <i class="fas fa-calculator"></i> Calcular
+                            </button>
+                        {% elif item.size is not none %}
+                            <span class="text-muted-sm">
+                                {% if item.size < 1024 %}
+                                    {{ item.size }} B
+                                {% elif item.size < 1024*1024 %}
+                                    {{ '%.2f' | format(item.size / 1024) }} KB
+                                {% elif item.size < 1024*1024*1024 %}
+                                    {{ '%.2f' | format(item.size / (1024*1024)) }} MB
+                                {% else %}
+                                    {{ '%.2f' | format(item.size / (1024*1024*1024)) }} GB
+                                {% endif %}
+                            </span>
                         {% endif %}
-                    {% endif %}
-                </td>
-                <td><span class="modified">{{ item.modified }}</span></td>
-                <td class="actions-cell">
-                    <a href="{{ item.download_url }}" title="Download {{ item.name|e }}">
-                        <i class="fas {{ 'fa-file-archive' if item.is_dir else 'fa-download' }} icon" style="color: {{ '#e67e22' if item.is_dir else '#2ecc71' }};"></i>
-                    </a>
-                    <form action="{{ url_for('actions.delete_item', item_to_delete_segment=item.id_path) }}" method="post" class="delete-item-form" data-item-name="{{ item.name }}" style="display: inline-block;">
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        <button type="submit" title="Delete {{ item.name }}">
-                            <i class="fas fa-trash-alt icon" style="color: #dc3545;"></i>
-                        </button>
-                    </form>
-                    <button type="button" class="rename-item-btn" data-item-path="{{ item.id_path }}" data-item-name="{{ item.name }}" title="Renombrar {{ item.name }}" style="background: none; border: none; padding: 3px 5px; cursor: pointer; font-size: 1em;">
-                        <i class="fas fa-edit icon" style="color: #f59e0b;"></i>
-                    </button>
-                    <button class="open-move-modal-btn" data-item-path="{{ item.id_path }}" data-item-name="{{ item.name|e }}" title="Move {{ item.name|e }}" style="background: none; border: none; padding: 3px 5px; cursor: pointer; font-size: 1em;">
-                        <i class="fas fa-share-square icon" style="color: #007bff;"></i>
-                    </button>
-                </td>
-            </tr>
-            {% if item.is_video %}
-            <tr id="video-details-{{ loop.index }}" class="video-details-row" data-id-path="{{ item.id_path }}" style="display: none;">
-                <td colspan="5">
-                    <div class="video-details-container">
-                        <div class="video-thumbnail" data-stream-url="{{ item.stream_url }}" data-id-path="{{ item.id_path }}" data-title="{{ item.name }}">
-                            <canvas id="video-canvas-{{ loop.index }}" width="320" height="180"></canvas>
-                            <i class="fas fa-play-circle play-overlay"></i>
+                    </td>
+                    <td class="col-modified"><span class="text-muted-sm">{{ item.modified }}</span></td>
+                    <td>
+                        <div class="actions-cell">
+                            {% if item.is_video %}
+                            <button type="button" class="action-icon-btn play video-play-btn" data-stream-url="{{ item.stream_url }}" data-id-path="{{ item.id_path }}" data-title="{{ item.name }}" title="Reproducir vídeo">
+                                <i class="fas fa-play"></i>
+                            </button>
+                            {% endif %}
+                            <a href="{{ item.download_url }}" class="action-icon-btn download" title="Descargar {{ item.name }}">
+                                <i class="fas {{ 'fa-file-archive' if item.is_dir else 'fa-download' }}"></i>
+                            </a>
+                            <button type="button" class="action-icon-btn rename rename-item-btn" data-item-path="{{ item.id_path }}" data-item-name="{{ item.name }}" title="Renombrar">
+                                <i class="fas fa-pen"></i>
+                            </button>
+                            <button type="button" class="action-icon-btn move open-move-modal-btn" data-item-path="{{ item.id_path }}" data-item-name="{{ item.name }}" title="Mover">
+                                <i class="fas fa-share-square"></i>
+                            </button>
+                            <form action="{{ url_for('actions.delete_item', item_to_delete_segment=item.id_path) }}" method="post" class="delete-item-form" data-item-name="{{ item.name }}" style="display: inline-flex;">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="action-icon-btn delete" title="Eliminar">
+                                    <i class="fas fa-trash-alt"></i>
+                                </button>
+                            </form>
                         </div>
-                        <div class="video-info">
-                            <h4>{{ item.name }}</h4>
-                            <p><i class="fas fa-clock"></i> <strong>Duration:</strong> <span id="video-duration-{{ loop.index }}">Loading...</span></p>
-                            <p><i class="fas fa-eye"></i> <strong>Status:</strong> <span id="video-status-{{ loop.index }}">Not viewed</span></p>
-                            <p><i class="fas fa-step-forward"></i> <strong>Progress Saved:</strong> <span id="video-progress-{{ loop.index }}">00:00</span></p>
+                    </td>
+                </tr>
+                {% if item.is_video %}
+                <tr id="video-details-{{ loop.index }}" class="video-details-row" data-id-path="{{ item.id_path }}" style="display: none;">
+                    <td colspan="5">
+                        <div class="video-details-container">
+                            <div class="video-thumbnail" data-stream-url="{{ item.stream_url }}" data-id-path="{{ item.id_path }}" data-title="{{ item.name }}">
+                                <canvas id="video-canvas-{{ loop.index }}" width="320" height="180"></canvas>
+                                <i class="fas fa-play-circle play-overlay"></i>
+                            </div>
+                            <div class="video-info">
+                                <h4>{{ item.name }}</h4>
+                                <p><i class="fas fa-clock"></i> <strong>Duración:</strong> <span id="video-duration-{{ loop.index }}">Cargando...</span></p>
+                                <p><i class="fas fa-eye"></i> <strong>Estado:</strong> <span id="video-status-{{ loop.index }}">No visto</span></p>
+                                <p><i class="fas fa-step-forward"></i> <strong>Progreso guardado:</strong> <span id="video-progress-{{ loop.index }}">00:00</span></p>
+                            </div>
                         </div>
-                    </div>
-                </td>
-            </tr>
-            {% endif %}
-            {% else %}
-            <tr>
-                <td colspan="5" style="text-align: center; padding: 20px; color: #888;">
-                    The directory is empty.
-                    <br><small>You can create a folder or upload files using the forms above.</small>
-                </td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
-    
+                    </td>
+                </tr>
+                {% endif %}
+                {% else %}
+                <tr>
+                    <td colspan="5">
+                        <div class="empty-state">
+                            <i class="fas fa-folder-open"></i>
+                            <p><strong>Esta carpeta está vacía</strong></p>
+                            <small>Usa los botones «Nueva carpeta» o «Subir» para añadir contenido.</small>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
     {% if total_pages > 1 %}
-    <div class="pagination-container" style="display: flex; justify-content: center; align-items: center; gap: 15px; margin-top: 20px; margin-bottom: 10px;">
+    <div class="pagination-container">
         {% if page > 1 %}
-            <a href="{{ url_for('browse.browse_directory', subpath=raw_subpath, page=page-1, q=search_query or None, recursive='1' if search_recursive else None) }}" class="btn btn-secondary">
-                <i class="fas fa-chevron-left"></i> Previous
+            <a href="{{ url_for('browse.browse_directory', subpath=raw_subpath, page=page-1, q=search_query or None, recursive='1' if search_recursive else None) }}" class="btn btn-secondary btn-sm">
+                <i class="fas fa-chevron-left"></i> Anterior
             </a>
         {% else %}
-            <button class="btn btn-secondary" disabled><i class="fas fa-chevron-left"></i> Previous</button>
+            <button type="button" class="btn btn-secondary btn-sm" disabled><i class="fas fa-chevron-left"></i> Anterior</button>
         {% endif %}
-        
-        <span style="font-weight: 500; color: #495057;">
-            Page {{ page }} of {{ total_pages }} (Total: {{ total_items }} files and folders)
+
+        <span class="text-muted-sm">
+            Página <strong>{{ page }}</strong> de {{ total_pages }} ({{ total_items }} elementos)
         </span>
-        
+
         {% if page < total_pages %}
-            <a href="{{ url_for('browse.browse_directory', subpath=raw_subpath, page=page+1, q=search_query or None, recursive='1' if search_recursive else None) }}" class="btn btn-secondary">
-                Next <i class="fas fa-chevron-right"></i>
+            <a href="{{ url_for('browse.browse_directory', subpath=raw_subpath, page=page+1, q=search_query or None, recursive='1' if search_recursive else None) }}" class="btn btn-secondary btn-sm">
+                Siguiente <i class="fas fa-chevron-right"></i>
             </a>
         {% else %}
-            <button class="btn btn-secondary" disabled>Next <i class="fas fa-chevron-right"></i></button>
+            <button type="button" class="btn btn-secondary btn-sm" disabled>Siguiente <i class="fas fa-chevron-right"></i></button>
         {% endif %}
     </div>
     {% endif %}

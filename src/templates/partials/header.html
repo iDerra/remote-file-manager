@@ -1,10 +1,21 @@
-<div class="page-header" style="display: flex; justify-content: space-between; align-items: center;">
-    <div class="header-title">
-        <h1>Exploring: /{{ current_path_display }}</h1>
-    </div>
-    <div class="header-actions">
-        <a href="{{ url_for('auth.logout') }}" class="btn" style="background-color: transparent; border: 1px solid #dc3545; color: #dc3545;">
-            <i class="fas fa-sign-out-alt"></i> Cerrar Sesión
+<header class="topbar">
+    <div class="topbar-inner">
+        <a href="{{ url_for('browse.browse_directory') }}" class="brand">
+            <span class="brand-icon"><i class="fas fa-hdd"></i></span>
+            <span class="brand-text">
+                Pi NAS
+                <span class="brand-subtitle hide-mobile">/{{ current_path_display }}</span>
+            </span>
         </a>
+
+        <div class="topbar-actions">
+            <button type="button" id="theme-toggle-btn" class="icon-btn" title="Cambiar tema" aria-label="Cambiar tema">
+                <i class="fas fa-moon"></i>
+            </button>
+            <a href="{{ url_for('auth.logout') }}" class="btn btn-outline-danger btn-sm">
+                <i class="fas fa-sign-out-alt"></i>
+                <span class="hide-mobile">Cerrar sesión</span>
+            </a>
+        </div>
     </div>
-</div>
+</header>

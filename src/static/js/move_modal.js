@@ -82,41 +82,29 @@ document.addEventListener('DOMContentLoaded', function () {
             modalFolderListContainer.innerHTML = '';
             
             const pathHeader = document.createElement('div');
-            pathHeader.style.padding = '10px';
-            pathHeader.style.fontWeight = 'bold';
-            pathHeader.style.backgroundColor = '#f8f9fa';
-            pathHeader.style.borderBottom = '1px solid #dee2e6';
-            pathHeader.style.marginBottom = '5px';
+            pathHeader.className = 'folder-current-banner';
             const headerIcon = document.createElement('i');
             headerIcon.className = 'fas fa-bullseye';
-            headerIcon.style.color = '#007bff';
-            headerIcon.style.marginRight = '5px';
+            headerIcon.style.color = 'var(--primary)';
             pathHeader.appendChild(headerIcon);
-            pathHeader.appendChild(document.createTextNode(' Destino: /' + data.current_path));
+            pathHeader.appendChild(document.createTextNode('Destino: /' + data.current_path));
             modalFolderListContainer.appendChild(pathHeader);
 
             const ul = document.createElement('ul');
-            ul.classList.add('top-level-folder-list');
-            ul.style.listStyle = 'none';
-            ul.style.padding = '0';
-            ul.style.margin = '0';
+            ul.className = 'top-level-folder-list';
 
             // Opción para ir a la carpeta anterior
             if (data.parent_path !== null) {
                 const li = document.createElement('li');
-                li.classList.add('folder-item');
+                li.className = 'folder-item';
                 const wrapper = document.createElement('div');
                 wrapper.className = 'folder-content-wrapper';
-                wrapper.style.padding = '10px';
-                wrapper.style.cursor = 'pointer';
-                wrapper.style.borderBottom = '1px solid #e9ecef';
                 const upIcon = document.createElement('i');
-                upIcon.className = 'fas fa-level-up-alt folder-icon-tree';
-                upIcon.style.marginRight = '8px';
-                upIcon.style.color = '#6c757d';
+                upIcon.className = 'fas fa-level-up-alt';
+                upIcon.style.color = 'var(--text-muted)';
                 const upSpan = document.createElement('span');
-                upSpan.className = 'folder-name font-weight-bold';
-                upSpan.style.color = '#6c757d';
+                upSpan.className = 'folder-name';
+                upSpan.style.color = 'var(--text-secondary)';
                 upSpan.textContent = '.. (Carpeta anterior)';
                 wrapper.appendChild(upIcon);
                 wrapper.appendChild(upSpan);
@@ -128,16 +116,11 @@ document.addEventListener('DOMContentLoaded', function () {
             // Opciones de subcarpetas
             data.folders.forEach(folder => {
                 const li = document.createElement('li');
-                li.classList.add('folder-item');
+                li.className = 'folder-item';
                 const wrapper = document.createElement('div');
                 wrapper.className = 'folder-content-wrapper';
-                wrapper.style.padding = '10px';
-                wrapper.style.cursor = 'pointer';
-                wrapper.style.borderBottom = '1px solid #e9ecef';
                 const folderIcon = document.createElement('i');
                 folderIcon.className = 'fas fa-folder folder-icon-tree';
-                folderIcon.style.marginRight = '8px';
-                folderIcon.style.color = '#FFD700';
                 const nameSpan = document.createElement('span');
                 nameSpan.className = 'folder-name';
                 nameSpan.textContent = folder.name;
