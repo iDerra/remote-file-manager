@@ -106,26 +106,6 @@ def delete_multiple_items():
     }), 200
 
 
-@actions_bp.route('/api/rename_item', methods=['POST'])
-def rename_item():
-    FILE_SYSTEM_ROOT = current_app.config['FILE_SYSTEM_ROOT']
-    data = request.get_json() or {}
-
-    item_path_quoted = data.get('path', '')
-    new_name = data.get('new_name', '')
-
-    if not item_path_quoted or not new_name:
-        return jsonify({"success": False, "message": "Faltan datos para renombrar."}), 400
-
-    item_path = unquote(item_path_quoted)
-    success, message = process_rename_item(FILE_SYSTEM_ROOT, item_path, new_name)
-    status_code = 200 if success else 400
-    if success:
-        flash(message, "success")
-    return jsonify({"success": success, "message": message}), status_code
-
-
-
 @actions_bp.route('/move_multiple_items', methods=['POST'])
 def move_multiple_items():
     FILE_SYSTEM_ROOT = current_app.config['FILE_SYSTEM_ROOT']
