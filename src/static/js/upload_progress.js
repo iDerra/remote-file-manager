@@ -83,6 +83,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
                 const xhr = new XMLHttpRequest();
                 xhr.open('POST', formActionUrl, true);
+                xhr.setRequestHeader('X-CSRF-Token', getCsrfToken());
 
                 xhr.onload = function() {
                     if (xhr.status === 200 || xhr.status === 201 || xhr.status === 206) {

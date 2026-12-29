@@ -13,7 +13,17 @@ torrents_bp = Blueprint('torrents', __name__)
 def get_transmission_client():
     if not transmission_rpc:
         raise Exception("The transmission-rpc library is not installed.")
-    return transmission_rpc.Client(host='127.0.0.1', port=9091)
+    client_kwargs = {
+        "host": current_app.config.get("TRANSMISSION_HOST", "127.0.0.1"),
+        "port": current_app.config.get("TRANSMISSION_PORT", 9091),
+    }
+    username = current_app.config.get("TRANSMISSION_USER")
+    password = current_app.config.get("TRANSMISSION_PASSWORD")
+    if username:
+        client_kwargs["username"] = username
+    if password:
+        client_kwargs["password"] = password
+    return transmission_rpc.Client(**client_kwargs)
 
 @torrents_bp.route('/api/torrents/add', methods=['POST'])
 def add_torrent():
@@ -66,15 +76,32 @@ def list_torrents():
         torrents = tc.get_torrents()
         torrents_data = []
         for t in torrents:
-            rate = getattr(t, 'rate_download', 0)
-            progress = getattr(t, 'progress', 0.0)
-            
+            rate_down = getattr(t, 'rate_download', 0) or 0
+            rate_up = getattr(t, 'rate_upload', 0) or 0
+            progress = getattr(t, 'progress', 0.0) or 0.0
+            total_size = getattr(t, 'total_size', 0) or 0
+            ratio = getattr(t, 'ratio', 0.0) or 0.0
+
+            eta_seconds = None
+            raw_eta = getattr(t, 'eta', None)
+            if raw_eta is not None:
+                if hasattr(raw_eta, 'total_seconds'):
+                    secs = int(raw_eta.total_seconds())
+                    if secs >= 0:
+                        eta_seconds = secs
+                elif isinstance(raw_eta, (int, float)) and raw_eta >= 0:
+                    eta_seconds = int(raw_eta)
+
             torrents_data.append({
                 "id": t.id,
                 "name": t.name,
                 "progress": round(progress, 1),
                 "status": t.status,
-                "downloadRate": round(rate / 1024, 1),
+                "downloadRate": round(rate_down / 1024, 1),
+                "uploadRate": round(rate_up / 1024, 1),
+                "totalSize": total_size,
+                "eta": eta_seconds,
+                "ratio": round(ratio, 2),
                 "errorString": getattr(t, 'error_string', '')
             })
         return jsonify({"success": True, "torrents": torrents_data})
@@ -82,20 +109,45 @@ def list_torrents():
         current_app.logger.error(f"Error listing torrents: {e}")
         return jsonify({"success": False, "message": str(e)}), 500
 
+
+@torrents_bp.route('/api/torrents/action', methods=['POST'])
+def torrent_action():
+    try:
+        data = request.get_json() or {}
+        torrent_id = data.get('id')
+        action = data.get('action')
+
+        if torrent_id is None or action not in ('start', 'stop'):
+            return jsonify({"success": False, "message": "Parámetros inválidos."}), 400
+
+        tc = get_transmission_client()
+        if action == 'start':
+            tc.start_torrent(torrent_id)
+            return jsonify({"success": True, "message": "Torrent reanudado."})
+        else:
+            tc.stop_torrent(torrent_id)
+            return jsonify({"success": True, "message": "Torrent pausado."})
+    except Exception as e:
+        current_app.logger.error(f"Error controlling torrent: {e}")
+        return jsonify({"success": False, "message": str(e)}), 500
+
+
 @torrents_bp.route('/api/torrents/remove', methods=['POST'])
 def remove_torrent():
     try:
-        data = request.get_json()
+        data = request.get_json() or {}
         torrent_id = data.get('id')
-        
+        delete_data = bool(data.get('delete_data', True))
+
         if torrent_id is None:
             return jsonify({"success": False, "message": "No valid ID provided."}), 400
 
         tc = get_transmission_client()
-        tc.remove_torrent(torrent_id, delete_data=True)
-        
-        return jsonify({"success": True, "message": "Torrent and files removed successfully."})
-        
+        tc.remove_torrent(torrent_id, delete_data=delete_data)
+
+        msg = "Torrent y archivos eliminados." if delete_data else "Torrent quitado de la lista (archivos conservados)."
+        return jsonify({"success": True, "message": msg})
+
     except Exception as e:
         current_app.logger.error(f"Error removing torrent: {e}")
         return jsonify({"success": False, "message": str(e)}), 500

@@ -125,6 +125,7 @@ def upload_files(destination_folder_segment):
     # Extraemos información de los chunks (si viene)
     chunk_index = request.form.get('chunk_index', type=int)
     total_chunks = request.form.get('total_chunks', type=int)
+    chunk_size = request.form.get('chunk_size', type=int)
     is_chunked = chunk_index is not None and total_chunks is not None
             
     item_relative_path_in_upload = request.form.get('relative_path', file_storage.filename)
@@ -165,13 +166,25 @@ def upload_files(destination_folder_segment):
 
     try:
         if is_chunked:
-            # Modo Chunk: Abrimos en modo "append binary" ('ab') para añadir al final
-            with open(destination_file_path_abs, 'ab') as f:
-                f.write(file_storage.read())
-                
+            if chunk_index < 0 or total_chunks <= 0 or chunk_index >= total_chunks:
+                return jsonify({"success": False, "message": "Invalid chunk index."}), 400
+
+            # Escritura por streaming (64 KB) sin cargar el chunk entero en RAM.
+            # Si viene chunk_size, escribimos en el offset exacto para permitir reintentos seguros.
+            if chunk_size and chunk_size > 0:
+                mode = 'wb' if (chunk_index == 0 or not os.path.exists(destination_file_path_abs)) else 'r+b'
+                with open(destination_file_path_abs, mode) as f:
+                    if chunk_index > 0:
+                        f.seek(chunk_index * chunk_size)
+                    shutil.copyfileobj(file_storage.stream, f, length=65536)
+            else:
+                mode = 'wb' if chunk_index == 0 else 'ab'
+                with open(destination_file_path_abs, mode) as f:
+                    shutil.copyfileobj(file_storage.stream, f, length=65536)
+
             # Si era el último chunk, renombramos quitando el .part y mandamos éxito total
             if chunk_index == total_chunks - 1:
-                os.rename(destination_file_path_abs, final_file_path_abs)
+                os.replace(destination_file_path_abs, final_file_path_abs)
                 return jsonify({"success": True, "message": "File uploaded successfully."}), 200
             else:
                 return jsonify({"success": True, "message": "Chunk uploaded."}), 206
@@ -336,11 +349,29 @@ def stream_subtitle(filepath, stream_index):
 @files_bp.route('/api/cleanup_orphan_parts', methods=['POST'])
 def cleanup_orphan_parts():
     FILE_SYSTEM_ROOT = current_app.config['FILE_SYSTEM_ROOT']
-    cleaned_files_count = 0
+    cleaned_parts_count = 0
+    cleaned_zips_count = 0
     freed_space_bytes = 0
 
     try:
+        # 1. Limpiar ZIPs temporales huérfanos en .tmp_zips
+        temp_zip_dir = os.path.join(FILE_SYSTEM_ROOT, TEMP_ZIP_FOLDER_NAME)
+        if os.path.isdir(temp_zip_dir):
+            for fname in os.listdir(temp_zip_dir):
+                full_zip = os.path.join(temp_zip_dir, fname)
+                if os.path.isfile(full_zip):
+                    try:
+                        size = os.path.getsize(full_zip)
+                        os.remove(full_zip)
+                        freed_space_bytes += size
+                        cleaned_zips_count += 1
+                    except OSError as e:
+                        current_app.logger.error(f"Failed to delete temp zip {full_zip}: {e}")
+
+        # 2. Limpiar archivos .part huérfanos
         for root, dirs, files in os.walk(FILE_SYSTEM_ROOT):
+            if TEMP_ZIP_FOLDER_NAME in dirs:
+                dirs.remove(TEMP_ZIP_FOLDER_NAME)
             for file in files:
                 if file.endswith('.part'):
                     full_path = os.path.join(root, file)
@@ -348,14 +379,19 @@ def cleanup_orphan_parts():
                         size = os.path.getsize(full_path)
                         os.remove(full_path)
                         freed_space_bytes += size
-                        cleaned_files_count += 1
+                        cleaned_parts_count += 1
                     except OSError as e:
                         current_app.logger.error(f"Failed to delete {full_path}: {e}")
 
         freed_mb = freed_space_bytes / (1024 * 1024)
+        total_cleaned = cleaned_parts_count + cleaned_zips_count
         return jsonify({
-            "success": True, 
-            "message": f"Limpieza completada. {cleaned_files_count} archivo(s) eliminado(s), liberando {freed_mb:.2f} MB."
+            "success": True,
+            "message": (
+                f"Limpieza completada. {total_cleaned} archivo(s) eliminado(s) "
+                f"({cleaned_parts_count} .part, {cleaned_zips_count} ZIP temporales), "
+                f"liberando {freed_mb:.2f} MB."
+            )
         }), 200
     except Exception as e:
         current_app.logger.error(f"Error during orphan cleanup: {e}")

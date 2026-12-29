@@ -62,7 +62,10 @@ document.addEventListener('DOMContentLoaded', function () {
         
         fetch('/api/folders-lazy', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-Token': getCsrfToken()
+            },
             body: JSON.stringify({ path: path })
         })
         .then(response => response.json())
@@ -192,7 +195,10 @@ document.addEventListener('DOMContentLoaded', function () {
                 
                 fetch(moveMultipleItemsApiUrl, {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-Token': getCsrfToken()
+                    },
                     body: JSON.stringify(payload)
                 })
                 .then(response => {

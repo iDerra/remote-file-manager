@@ -333,3 +333,43 @@ def process_move_item(file_system_root, item_to_move_segment, destination_relati
         return True, f"Elemento '{os.path.basename(item_to_move_segment)}' movido a '{normalized_destination_relative_path or 'Raíz'}' con éxito."
     except Exception as e:
         return False, f"Error al mover '{os.path.basename(item_to_move_segment)}': {str(e)}"
+
+
+def process_rename_item(file_system_root, item_relative_path, new_name_raw):
+    """Renombra un archivo o carpeta de forma segura preservando espacios y tildes."""
+    if not item_relative_path or item_relative_path == '__root__':
+        return False, "El directorio raíz no puede ser renombrado."
+
+    if not is_safe_path(file_system_root, item_relative_path):
+        return False, "Error: Ruta de origen inválida o no permitida."
+
+    new_name = (new_name_raw or "").strip()
+    if not new_name or new_name in ('.', '..'):
+        return False, "El nuevo nombre no es válido."
+
+    # Rechazar separadores de ruta y caracteres de control
+    if any(ch in new_name for ch in ('/', '\\', '\x00')) or any(ord(ch) < 32 for ch in new_name):
+        return False, "El nombre contiene caracteres no permitidos (/, \\ o caracteres de control)."
+
+    source_abs = os.path.join(file_system_root, item_relative_path)
+    if not os.path.exists(source_abs):
+        return False, "El elemento de origen no existe."
+
+    parent_rel = os.path.dirname(item_relative_path)
+    target_rel = os.path.join(parent_rel, new_name) if parent_rel else new_name
+
+    if not is_safe_path(file_system_root, target_rel):
+        return False, "Error: La ruta de destino no está permitida."
+
+    target_abs = os.path.join(file_system_root, target_rel)
+    if source_abs == target_abs:
+        return True, "El nombre no ha cambiado."
+
+    if os.path.exists(target_abs):
+        return False, f"Ya existe un elemento llamado '{new_name}' en esta carpeta."
+
+    try:
+        os.rename(source_abs, target_abs)
+        return True, f"Renombrado a '{new_name}' con éxito."
+    except OSError as e:
+        return False, f"Error al renombrar: {str(e)}"

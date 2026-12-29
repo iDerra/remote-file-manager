@@ -3,9 +3,11 @@ import math
 from flask import Blueprint, render_template, url_for, abort, current_app, jsonify, request
 from utils.utilsHandler import get_item_details, is_safe_path
 from urllib.parse import unquote
-from utils.hardware import get_system_disk_info, safely_unmount_disk
+from utils.hardware import get_system_disk_info, get_raspberry_pi_info, safely_unmount_disk
 
 browse_bp = Blueprint('browse', __name__)
+
+HIDDEN_INTERNAL_DIRS = {'.tmp_zips'}
 
 @browse_bp.route('/')
 @browse_bp.route('/browse/')
@@ -30,52 +32,119 @@ def browse_directory(subpath=''):
 
     page = request.args.get('page', 1, type=int)
     per_page = request.args.get('per_page', 50, type=int)
+    search_query = request.args.get('q', '').strip()
+    search_recursive = request.args.get('recursive', '') == '1'
 
     items_to_display = []
+    search_truncated = False
     try:
-        all_item_names = os.listdir(current_path_abs)
-        
-        dir_names = []
-        file_names = []
-        for name in all_item_names:
-            if os.path.isdir(os.path.join(current_path_abs, name)):
-                dir_names.append(name)
-            else:
-                file_names.append(name)
-                
-        dir_names.sort(key=str.lower)
-        file_names.sort(key=str.lower)
-        all_sorted_names = dir_names + file_names
-        
-        total_items = len(all_sorted_names)
-        total_pages = math.ceil(total_items / per_page) if total_items > 0 else 1
-        
-        if page < 1:
-            page = 1
-        elif page > total_pages:
-            page = total_pages
-            
-        start_idx = (page - 1) * per_page
-        end_idx = start_idx + per_page
-        
-        names_for_this_page = all_sorted_names[start_idx:end_idx]
-        
-        for item_name in names_for_this_page:
-            details = get_item_details(FILE_SYSTEM_ROOT, current_fs_path_for_os, item_name)
-            if details['is_dir']:
-                details['url'] = url_for('browse.browse_directory', subpath=details['relative_path_unquoted'])
-                details['download_url'] = url_for('files.download_folder_zip', folderpath=details['id_path'])
-            else:
-                details['download_url'] = url_for('files.download_single_file', filepath=details['id_path'])
-                
-                if details.get('is_video'):
-                    details['stream_url'] = url_for('files.stream_file', filepath=details['id_path'])
-                
-            items_to_display.append(details)
+        if search_query and search_recursive:
+            # Búsqueda recursiva acotada (máx. 100 resultados para no saturar el HDD)
+            q_lower = search_query.lower()
+            matched_entries = []
+            max_results = 100
+            for walk_root, walk_dirs, walk_files in os.walk(current_path_abs):
+                walk_dirs[:] = sorted(
+                    [d for d in walk_dirs if d not in HIDDEN_INTERNAL_DIRS],
+                    key=str.lower
+                )
+                rel_dir = os.path.relpath(walk_root, FILE_SYSTEM_ROOT)
+                rel_dir = '' if rel_dir == '.' else rel_dir.replace('\\', '/')
+                for dname in walk_dirs:
+                    if q_lower in dname.lower():
+                        matched_entries.append((rel_dir, dname, True))
+                        if len(matched_entries) >= max_results:
+                            search_truncated = True
+                            break
+                if search_truncated:
+                    break
+                for fname in sorted(walk_files, key=str.lower):
+                    if q_lower in fname.lower():
+                        matched_entries.append((rel_dir, fname, False))
+                        if len(matched_entries) >= max_results:
+                            search_truncated = True
+                            break
+                if search_truncated:
+                    break
+
+            total_items = len(matched_entries)
+            total_pages = math.ceil(total_items / per_page) if total_items > 0 else 1
+            page = max(1, min(page, total_pages))
+            start_idx = (page - 1) * per_page
+            end_idx = start_idx + per_page
+
+            for rel_parent, item_name, _ in matched_entries[start_idx:end_idx]:
+                details = get_item_details(FILE_SYSTEM_ROOT, rel_parent, item_name)
+                if details['is_dir']:
+                    details['url'] = url_for('browse.browse_directory', subpath=details['relative_path_unquoted'])
+                    details['download_url'] = url_for('files.download_folder_zip', folderpath=details['id_path'])
+                else:
+                    details['download_url'] = url_for('files.download_single_file', filepath=details['id_path'])
+                    if details.get('is_video'):
+                        details['stream_url'] = url_for('files.stream_file', filepath=details['id_path'])
+                items_to_display.append(details)
+        else:
+            all_item_names = [
+                n for n in os.listdir(current_path_abs)
+                if n not in HIDDEN_INTERNAL_DIRS
+            ]
+            if search_query:
+                q_lower = search_query.lower()
+                all_item_names = [n for n in all_item_names if q_lower in n.lower()]
+
+            dir_names = []
+            file_names = []
+            for name in all_item_names:
+                if os.path.isdir(os.path.join(current_path_abs, name)):
+                    dir_names.append(name)
+                else:
+                    file_names.append(name)
+
+            dir_names.sort(key=str.lower)
+            file_names.sort(key=str.lower)
+            all_sorted_names = dir_names + file_names
+
+            total_items = len(all_sorted_names)
+            total_pages = math.ceil(total_items / per_page) if total_items > 0 else 1
+
+            if page < 1:
+                page = 1
+            elif page > total_pages:
+                page = total_pages
+
+            start_idx = (page - 1) * per_page
+            end_idx = start_idx + per_page
+
+            names_for_this_page = all_sorted_names[start_idx:end_idx]
+
+            for item_name in names_for_this_page:
+                details = get_item_details(FILE_SYSTEM_ROOT, current_fs_path_for_os, item_name)
+                if details['is_dir']:
+                    details['url'] = url_for('browse.browse_directory', subpath=details['relative_path_unquoted'])
+                    details['download_url'] = url_for('files.download_folder_zip', folderpath=details['id_path'])
+                else:
+                    details['download_url'] = url_for('files.download_single_file', filepath=details['id_path'])
+
+                    if details.get('is_video'):
+                        details['stream_url'] = url_for('files.stream_file', filepath=details['id_path'])
+
+                items_to_display.append(details)
 
     except OSError as e:
         current_app.logger.error(f"Error listing directory {current_path_abs}: {e}")
         abort(500, "Error reading the directory.")
+
+    # Construir breadcrumbs clicables
+    breadcrumbs = [{'name': 'Raíz', 'url': url_for('browse.browse_directory')}]
+    if current_fs_path_for_os:
+        accumulated = []
+        for part in current_fs_path_for_os.strip('/').split('/'):
+            if part:
+                accumulated.append(part)
+                breadcrumbs.append({
+                    'name': part,
+                    'url': url_for('browse.browse_directory', subpath='/'.join(accumulated))
+                })
 
     parent_path_url = None
     if current_fs_path_for_os:
@@ -94,6 +163,10 @@ def browse_directory(subpath=''):
                            current_path_for_forms=path_param_for_forms, 
                            raw_subpath=current_fs_path_for_os,
                            parent_path_url=parent_path_url,
+                           breadcrumbs=breadcrumbs,
+                           search_query=search_query,
+                           search_recursive=search_recursive,
+                           search_truncated=search_truncated,
                            page=page,
                            total_pages=total_pages,
                            total_items=total_items)
@@ -139,6 +212,7 @@ def api_disk_info():
     FILE_SYSTEM_ROOT = current_app.config['FILE_SYSTEM_ROOT']
     try:
         data = get_system_disk_info(FILE_SYSTEM_ROOT)
+        data["pi"] = get_raspberry_pi_info()
         return jsonify(data)
     except Exception as e:
         current_app.logger.error(f"Error getting disk info: {e}")
@@ -177,8 +251,10 @@ def api_folders_lazy():
         
     folders = []
     try:
-        # Obtener solo las carpetas de este nivel
+        # Obtener solo las carpetas de este nivel (excluyendo carpetas internas)
         for item in sorted(os.listdir(current_abs_path), key=str.lower):
+            if item in HIDDEN_INTERNAL_DIRS:
+                continue
             item_abs = os.path.join(current_abs_path, item)
             if os.path.isdir(item_abs):
                 folders.append({

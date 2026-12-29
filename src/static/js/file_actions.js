@@ -130,6 +130,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
+                        'X-CSRF-Token': getCsrfToken(),
                     },
                     body: JSON.stringify({ items_to_delete: selectedItemsPaths })
                 })
@@ -187,6 +188,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
+                    'X-CSRF-Token': getCsrfToken(),
                 },
                 body: JSON.stringify({ 
                     items_to_download: selectedItemsPaths, 

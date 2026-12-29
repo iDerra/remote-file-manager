@@ -11,6 +11,7 @@
         <div class="action-card">
             <h3><i class="fas fa-folder-plus icon"></i> Create New Folder</h3>
             <form action="{{ url_for('actions.create_folder', parent_folder_segment=current_path_for_forms) }}" method="post" class="styled-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <div class="form-group">
                     <label for="new_folder_name_input">Folder name:</label>
                     <input type="text" id="new_folder_name_input" name="new_folder_name" placeholder="E.g: Important Documents" required>
@@ -21,6 +22,7 @@
         <div class="action-card">
             <h3><i class="fas fa-file-upload icon"></i> Upload Files</h3>
             <form id="upload-files-form" action="{{ url_for('files.upload_files', destination_folder_segment=current_path_for_forms) }}" method="post" enctype="multipart/form-data" class="styled-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <div class="form-group">
                     <label for="files-upload-input-files">Select files:</label>
                     <div class="custom-file-input-wrapper">
@@ -37,6 +39,7 @@
         <div class="action-card">
             <h3><i class="fas fa-folder-open icon"></i> Upload Folder</h3>
             <form id="upload-folder-form" action="{{ url_for('files.upload_files', destination_folder_segment=current_path_for_forms) }}" method="post" enctype="multipart/form-data" class="styled-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <div class="form-group">
                     <label for="files-upload-input-folder">Select a folder:</label>
                     <div class="custom-file-input-wrapper">
@@ -133,6 +136,7 @@
                         <i class="fas {{ 'fa-file-archive' if item.is_dir else 'fa-download' }} icon" style="color: {{ '#e67e22' if item.is_dir else '#2ecc71' }};"></i>
                     </a>
                     <form action="{{ url_for('actions.delete_item', item_to_delete_segment=item.id_path) }}" method="post" class="delete-item-form" data-item-name="{{ item.name }}" style="display: inline-block;">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <button type="submit" title="Delete {{ item.name }}">
                             <i class="fas fa-trash-alt icon" style="color: #dc3545;"></i>
                         </button>
