@@ -4,6 +4,124 @@
 document.addEventListener('DOMContentLoaded', function () {
     const addTorrentForm = document.getElementById('add-torrent-form');
     const feedbackDiv = document.getElementById('torrent-feedback');
+    const turtleBtn = document.getElementById('turtle-mode-btn');
+    const resumeAllBtn = document.getElementById('resume-all-torrents-btn');
+    const pauseAllBtn = document.getElementById('pause-all-torrents-btn');
+    const torrentFilesModal = document.getElementById('torrent-files-modal');
+    const torrentFilesTitle = document.getElementById('torrent-files-title');
+    const torrentFilesContainer = document.getElementById('torrent-files-container');
+    let currentAltSpeed = false;
+
+    function syncTurtleButton(enabled) {
+        currentAltSpeed = Boolean(enabled);
+        if (!turtleBtn) return;
+        turtleBtn.className = currentAltSpeed ? 'btn btn-outline-warning btn-sm' : 'btn btn-secondary btn-sm';
+        turtleBtn.innerHTML = currentAltSpeed
+            ? '<i class="fas fa-tachometer-alt"></i> Modo Tortuga: ON'
+            : '<i class="fas fa-tachometer-alt"></i> Modo Tortuga: OFF';
+    }
+
+    if (turtleBtn) {
+        turtleBtn.addEventListener('click', () => {
+            const nextState = !currentAltSpeed;
+            fetch('/api/torrents/alt-speed', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': getCsrfToken() },
+                body: JSON.stringify({ enabled: nextState }),
+            })
+                .then((r) => r.json())
+                .then((data) => {
+                    if (data.success) {
+                        syncTurtleButton(data.enabled);
+                        showToast(data.message, 'info');
+                    } else {
+                        showToast(data.message, 'danger');
+                    }
+                })
+                .catch(() => showToast('Error de red al cambiar Modo Tortuga.', 'danger'));
+        });
+    }
+
+    if (resumeAllBtn) {
+        resumeAllBtn.addEventListener('click', () => controlTorrent(null, 'start_all'));
+    }
+    if (pauseAllBtn) {
+        pauseAllBtn.addEventListener('click', () => controlTorrent(null, 'stop_all'));
+    }
+
+    function openTorrentFilesModal(id) {
+        if (!torrentFilesModal || !torrentFilesContainer) return;
+        torrentFilesTitle.textContent = 'Archivos del torrent';
+        torrentFilesContainer.innerHTML = '<p class="loading-text"><i class="fas fa-spinner fa-spin"></i> Cargando archivos...</p>';
+        torrentFilesModal.style.display = 'block';
+
+        fetch(`/api/torrents/files/${id}`)
+            .then((r) => r.json())
+            .then((data) => {
+                torrentFilesContainer.textContent = '';
+                if (!data.success) {
+                    const p = document.createElement('p');
+                    p.className = 'loading-text';
+                    p.textContent = 'Error: ' + data.message;
+                    torrentFilesContainer.appendChild(p);
+                    return;
+                }
+                torrentFilesTitle.textContent = data.name;
+                if (!data.files || data.files.length === 0) {
+                    const p = document.createElement('p');
+                    p.className = 'loading-text';
+                    p.textContent = 'Metadatos aún descargándose...';
+                    torrentFilesContainer.appendChild(p);
+                    return;
+                }
+                data.files.forEach((f) => {
+                    const row = document.createElement('div');
+                    row.className = 'trash-item-row';
+                    const nameEl = document.createElement('div');
+                    nameEl.style.flex = '1';
+                    nameEl.style.wordBreak = 'break-word';
+                    nameEl.style.fontSize = '0.86rem';
+                    nameEl.textContent = f.name;
+
+                    const right = document.createElement('div');
+                    right.style.display = 'flex';
+                    right.style.alignItems = 'center';
+                    right.style.gap = '10px';
+                    right.style.whiteSpace = 'nowrap';
+
+                    const sizeEl = document.createElement('span');
+                    sizeEl.className = 'text-muted-sm';
+                    const mb = f.size / (1024 * 1024);
+                    sizeEl.textContent = mb >= 1024 ? (mb / 1024).toFixed(2) + ' GB' : mb.toFixed(1) + ' MB';
+
+                    const badge = document.createElement('span');
+                    badge.className = f.progress >= 100 ? 'badge badge-success' : 'badge badge-info';
+                    badge.textContent = f.progress + '%';
+
+                    right.appendChild(sizeEl);
+                    right.appendChild(badge);
+                    row.appendChild(nameEl);
+                    row.appendChild(right);
+                    torrentFilesContainer.appendChild(row);
+                });
+            })
+            .catch(() => {
+                torrentFilesContainer.textContent = '';
+                const p = document.createElement('p');
+                p.className = 'loading-text';
+                p.textContent = 'Error de red al obtener los archivos.';
+                torrentFilesContainer.appendChild(p);
+            });
+    }
+
+    if (torrentFilesModal) {
+        document.querySelectorAll('.close-torrent-files-modal').forEach((btn) =>
+            btn.addEventListener('click', () => { torrentFilesModal.style.display = 'none'; })
+        );
+        torrentFilesModal.addEventListener('click', (e) => {
+            if (e.target === torrentFilesModal) torrentFilesModal.style.display = 'none';
+        });
+    }
 
     function setTorrentFeedback(message, color) {
         if (!feedbackDiv) return;
@@ -86,6 +204,9 @@ document.addEventListener('DOMContentLoaded', function () {
                 if (!data.success) {
                     renderTorrentMessageRow(tbody, 'Error: ' + data.message, 'var(--danger-text)');
                     return;
+                }
+                if (data.altSpeedEnabled !== undefined) {
+                    syncTurtleButton(data.altSpeedEnabled);
                 }
                 if (data.torrents.length === 0) {
                     renderTorrentMessageRow(tbody, 'No hay descargas activas en este momento.', 'var(--text-muted)');
@@ -171,6 +292,16 @@ document.addEventListener('DOMContentLoaded', function () {
                     actionsWrap.className = 'actions-cell';
 
                     const isStopped = t.status === 'stopped';
+                    const filesBtn = document.createElement('button');
+                    filesBtn.type = 'button';
+                    filesBtn.className = 'action-icon-btn';
+                    filesBtn.title = 'Ver archivos del torrent';
+                    const filesIcon = document.createElement('i');
+                    filesIcon.className = 'fas fa-list-ul';
+                    filesBtn.appendChild(filesIcon);
+                    filesBtn.addEventListener('click', () => openTorrentFilesModal(t.id));
+                    actionsWrap.appendChild(filesBtn);
+
                     const toggleBtn = document.createElement('button');
                     toggleBtn.type = 'button';
                     toggleBtn.className = 'action-icon-btn move';

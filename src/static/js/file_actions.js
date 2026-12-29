@@ -116,9 +116,9 @@ document.addEventListener('DOMContentLoaded', function () {
                 (selectedItemsPaths.length > 6 ? ` y ${selectedItemsPaths.length - 6} más` : '');
 
             const ok = await showConfirmModal({
-                title: `Eliminar ${selectedItemsPaths.length} elemento(s)`,
-                message: `¿Seguro que quieres eliminar: ${preview}? Esta acción es irreversible.`,
-                confirmText: 'Eliminar seleccionados',
+                title: `Enviar ${selectedItemsPaths.length} elemento(s) a la papelera`,
+                message: `¿Mover a la papelera de reciclaje: ${preview}? Podrás restaurarlos desde la papelera.`,
+                confirmText: 'Enviar a la papelera',
                 danger: true,
             });
 

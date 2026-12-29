@@ -38,7 +38,20 @@
         <div id="torrent-feedback" style="margin-top: 10px; font-size: 0.88rem; font-weight: 500;"></div>
     </div>
 
-    <h3 class="section-heading"><i class="fas fa-download"></i> Descargas activas</h3>
+    <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin: 22px 0 12px;">
+        <h3 class="section-heading" style="margin: 0;"><i class="fas fa-download"></i> Descargas activas</h3>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+            <button type="button" id="turtle-mode-btn" class="btn btn-secondary btn-sm" title="Activar/desactivar límite de velocidad alternativo (Modo Tortuga)">
+                <i class="fas fa-tachometer-alt"></i> Modo Tortuga: OFF
+            </button>
+            <button type="button" id="resume-all-torrents-btn" class="btn btn-secondary btn-sm" title="Reanudar todos los torrents">
+                <i class="fas fa-play"></i> Reanudar todos
+            </button>
+            <button type="button" id="pause-all-torrents-btn" class="btn btn-secondary btn-sm" title="Pausar todos los torrents">
+                <i class="fas fa-pause"></i> Pausar todos
+            </button>
+        </div>
+    </div>
     <div class="table-wrapper">
         <table>
             <thead>

@@ -47,6 +47,11 @@
             <button type="button" id="open-upload-files-btn" class="btn btn-primary btn-sm">
                 <i class="fas fa-cloud-upload-alt"></i> <span>Subir</span>
             </button>
+            <button type="button" id="open-trash-btn" class="btn btn-secondary btn-sm" title="Abrir papelera de reciclaje">
+                <i class="fas fa-trash-restore"></i>
+                <span class="hide-mobile">Papelera</span>
+                <span id="trash-count-badge" class="badge {{ 'badge-danger' if trash_count > 0 else 'badge-neutral' }}" style="padding: 1px 6px; font-size: 0.72rem;">{{ trash_count }}</span>
+            </button>
         </div>
     </div>
 
@@ -100,15 +105,33 @@
                     <th style="width: 44px; text-align: center;">
                         <input type="checkbox" id="select-all-checkbox" title="Seleccionar todo">
                     </th>
-                    <th>Nombre</th>
-                    <th style="width: 120px;">Tamaño</th>
-                    <th class="col-modified" style="width: 170px;">Modificado</th>
-                    <th style="width: 185px; text-align: right;">Acciones</th>
+                    <th>
+                        <a class="sort-header" href="{{ url_for('browse.browse_directory', subpath=raw_subpath or None, q=search_query or None, recursive='1' if search_recursive else None, sort='name', order='desc' if (sort_by == 'name' and sort_order == 'asc') else 'asc') }}">
+                            Nombre
+                            {% if sort_by == 'name' %}<i class="fas fa-sort-{{ 'up' if sort_order == 'asc' else 'down' }}"></i>{% endif %}
+                        </a>
+                    </th>
+                    <th style="width: 120px;">
+                        <a class="sort-header" href="{{ url_for('browse.browse_directory', subpath=raw_subpath or None, q=search_query or None, recursive='1' if search_recursive else None, sort='size', order='desc' if (sort_by == 'size' and sort_order == 'asc') else 'asc') }}">
+                            Tamaño
+                            {% if sort_by == 'size' %}<i class="fas fa-sort-{{ 'up' if sort_order == 'asc' else 'down' }}"></i>{% endif %}
+                        </a>
+                    </th>
+                    <th class="col-modified" style="width: 170px;">
+                        <a class="sort-header" href="{{ url_for('browse.browse_directory', subpath=raw_subpath or None, q=search_query or None, recursive='1' if search_recursive else None, sort='modified', order='desc' if (sort_by == 'modified' and sort_order == 'asc') else 'asc') }}">
+                            Modificado
+                            {% if sort_by == 'modified' %}<i class="fas fa-sort-{{ 'up' if sort_order == 'asc' else 'down' }}"></i>{% endif %}
+                        </a>
+                    </th>
+                    <th style="width: 215px; text-align: right;">Acciones</th>
                 </tr>
             </thead>
             <tbody>
                 {% for item in items %}
                 {% set ext = item.name.rsplit('.', 1)[-1].lower() if '.' in item.name else '' %}
+                {% set is_image = (not item.is_dir) and (ext in ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'bmp']) %}
+                {% set is_text = (not item.is_dir) and (ext in ['txt', 'srt', 'vtt', 'nfo', 'log', 'json', 'md', 'csv', 'xml', 'ini', 'conf', 'yaml', 'yml', 'py', 'sh', 'css', 'js', 'html']) %}
+                {% set is_zip = (not item.is_dir) and (ext == 'zip') %}
                 <tr>
                     <td style="text-align: center;">
                         <input type="checkbox" class="item-checkbox" name="selected_items" value="{{ item.id_path }}" data-name="{{ item.name }}">
@@ -121,9 +144,12 @@
                             {% elif item.is_video %}
                                 <span class="item-icon video"><i class="fas fa-film"></i></span>
                                 <a href="javascript:void(0);" class="item-link video-toggle-link" data-index="{{ loop.index }}" data-id-path="{{ item.id_path }}" data-stream-url="{{ item.stream_url }}">{{ item.name }}</a>
-                            {% elif ext in ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'bmp'] %}
+                            {% elif is_image %}
                                 <span class="item-icon image"><i class="fas fa-image"></i></span>
-                                <span class="item-link">{{ item.name }}</span>
+                                <a href="javascript:void(0);" class="item-link image-preview-link" data-src="{{ url_for('files.stream_file', filepath=item.id_path) }}" data-download-url="{{ item.download_url }}" data-title="{{ item.name }}">{{ item.name }}</a>
+                            {% elif is_text %}
+                                <span class="item-icon file"><i class="fas fa-file-code"></i></span>
+                                <a href="javascript:void(0);" class="item-link text-edit-link" data-id-path="{{ item.id_path }}" data-title="{{ item.name }}">{{ item.name }}</a>
                             {% elif ext in ['mp3', 'wav', 'flac', 'ogg', 'aac', 'm4a'] %}
                                 <span class="item-icon audio"><i class="fas fa-music"></i></span>
                                 <span class="item-link">{{ item.name }}</span>
@@ -163,6 +189,11 @@
                                 <i class="fas fa-play"></i>
                             </button>
                             {% endif %}
+                            {% if is_zip %}
+                            <button type="button" class="action-icon-btn rename extract-zip-btn" data-id-path="{{ item.id_path }}" data-item-name="{{ item.name }}" title="Descomprimir ZIP aquí">
+                                <i class="fas fa-box-open"></i>
+                            </button>
+                            {% endif %}
                             <a href="{{ item.download_url }}" class="action-icon-btn download" title="Descargar {{ item.name }}">
                                 <i class="fas {{ 'fa-file-archive' if item.is_dir else 'fa-download' }}"></i>
                             </a>
@@ -174,7 +205,7 @@
                             </button>
                             <form action="{{ url_for('actions.delete_item', item_to_delete_segment=item.id_path) }}" method="post" class="delete-item-form" data-item-name="{{ item.name }}" style="display: inline-flex;">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                <button type="submit" class="action-icon-btn delete" title="Eliminar">
+                                <button type="submit" class="action-icon-btn delete" title="Enviar a la papelera">
                                     <i class="fas fa-trash-alt"></i>
                                 </button>
                             </form>
@@ -217,7 +248,7 @@
     {% if total_pages > 1 %}
     <div class="pagination-container">
         {% if page > 1 %}
-            <a href="{{ url_for('browse.browse_directory', subpath=raw_subpath, page=page-1, q=search_query or None, recursive='1' if search_recursive else None) }}" class="btn btn-secondary btn-sm">
+            <a href="{{ url_for('browse.browse_directory', subpath=raw_subpath or None, page=page-1, q=search_query or None, recursive='1' if search_recursive else None, sort=sort_by, order=sort_order) }}" class="btn btn-secondary btn-sm">
                 <i class="fas fa-chevron-left"></i> Anterior
             </a>
         {% else %}
@@ -229,7 +260,7 @@
         </span>
 
         {% if page < total_pages %}
-            <a href="{{ url_for('browse.browse_directory', subpath=raw_subpath, page=page+1, q=search_query or None, recursive='1' if search_recursive else None) }}" class="btn btn-secondary btn-sm">
+            <a href="{{ url_for('browse.browse_directory', subpath=raw_subpath or None, page=page+1, q=search_query or None, recursive='1' if search_recursive else None, sort=sort_by, order=sort_order) }}" class="btn btn-secondary btn-sm">
                 Siguiente <i class="fas fa-chevron-right"></i>
             </a>
         {% else %}

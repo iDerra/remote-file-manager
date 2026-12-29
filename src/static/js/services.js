@@ -82,4 +82,41 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const servicesTabBtn = document.querySelector('[data-tab="tab-services"]');
     if (servicesTabBtn) servicesTabBtn.addEventListener('click', checkDLNAStatus);
+
+    // Visor rápido de logs de MiniDLNA
+    const toggleLogsBtn = document.getElementById('toggle-dlna-logs-btn');
+    const refreshLogsBtn = document.getElementById('refresh-dlna-logs-btn');
+    const logsWrapper = document.getElementById('dlna-logs-wrapper');
+    const logsBox = document.getElementById('dlna-logs-box');
+    const logsSource = document.getElementById('dlna-logs-source');
+
+    function fetchDlnaLogs() {
+        if (!logsBox) return;
+        logsBox.textContent = 'Cargando logs...';
+        fetch('/api/services/minidlna/logs')
+            .then((r) => r.json())
+            .then((data) => {
+                if (data.success) {
+                    if (logsSource) logsSource.textContent = `Fuente: ${data.source} (últimas 60 líneas)`;
+                    logsBox.textContent = data.logs || '(Sin entradas recientes)';
+                    logsBox.scrollTop = logsBox.scrollHeight;
+                } else {
+                    logsBox.textContent = data.message || 'No se pudieron leer los logs.';
+                }
+            })
+            .catch(() => {
+                logsBox.textContent = 'Error de red al consultar los logs.';
+            });
+    }
+
+    if (toggleLogsBtn && logsWrapper) {
+        toggleLogsBtn.addEventListener('click', () => {
+            const isHidden = logsWrapper.style.display === 'none';
+            logsWrapper.style.display = isHidden ? 'block' : 'none';
+            if (isHidden) fetchDlnaLogs();
+        });
+    }
+    if (refreshLogsBtn) {
+        refreshLogsBtn.addEventListener('click', fetchDlnaLogs);
+    }
 });

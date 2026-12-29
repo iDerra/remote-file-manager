@@ -4,6 +4,7 @@ import os
 import shutil
 import zipfile
 from utils.utilsHandler import is_safe_path
+from utils.trash import move_to_trash
 from werkzeug.utils import secure_filename
 
 def get_video_subtitles(abs_path):
@@ -75,43 +76,14 @@ def process_multiple_deletions(file_system_root, items_unquoted):
             "message": ""
         }
 
-        if item_segment_unquoted == '__root__' or not item_segment_unquoted:
-            current_item_detail["message"] = "The root directory cannot be deleted."
-            results_details.append(current_item_detail)
+        success, msg = move_to_trash(file_system_root, item_segment_unquoted)
+        current_item_detail["message"] = msg
+        current_item_detail["success"] = success
+        if success:
+            any_successful_deletions = True
+        else:
             overall_success_flag = False
-            continue
-
-        if not is_safe_path(file_system_root, item_segment_unquoted):
-            current_item_detail["message"] = "Invalid or not allowed route."
-            results_details.append(current_item_detail)
-            overall_success_flag = False
-            continue
-
-        item_path_abs = os.path.join(file_system_root, item_segment_unquoted)
-        if not os.path.exists(item_path_abs):
-            current_item_detail["message"] = "Item not found (could have been deleted previously)."
-            results_details.append(current_item_detail)
-            continue
-
-        try:
-            if os.path.isfile(item_path_abs):
-                os.remove(item_path_abs)
-                current_item_detail["message"] = "File successfully deleted."
-                current_item_detail["success"] = True
-                any_successful_deletions = True
-            elif os.path.isdir(item_path_abs):
-                shutil.rmtree(item_path_abs)
-                current_item_detail["message"] = "Folder successfully deleted."
-                current_item_detail["success"] = True
-                any_successful_deletions = True
-            else:
-                current_item_detail["message"] = "The item is not a valid file or folder."
-                overall_success_flag = False
-            results_details.append(current_item_detail)
-        except Exception as e:
-            current_item_detail["message"] = f"Error when deleting: {str(e)}"
-            overall_success_flag = False
-            results_details.append(current_item_detail)
+        results_details.append(current_item_detail)
 
     return overall_success_flag, any_successful_deletions, results_details
 
@@ -273,30 +245,8 @@ def process_create_folder(file_system_root, parent_folder_segment, new_folder_na
 
 
 def process_delete_item(file_system_root, item_to_delete_segment):
-    """Lógica aislada para eliminar un archivo o carpeta individual."""
-    if item_to_delete_segment == '__root__':
-        return False, "El directorio raíz no puede ser eliminado."
-        
-    if not is_safe_path(file_system_root, item_to_delete_segment):
-        return False, "Error: La ruta del elemento a eliminar es inválida o no permitida."
-        
-    item_path_abs = os.path.join(file_system_root, item_to_delete_segment)
-    item_name = os.path.basename(item_to_delete_segment)
-    
-    if not os.path.exists(item_path_abs):
-        return False, f"Error: El elemento '{item_name}' no se encontró."
-        
-    try:
-        if os.path.isfile(item_path_abs):
-            os.remove(item_path_abs)
-            return True, f"Archivo '{item_name}' eliminado con éxito."
-        elif os.path.isdir(item_path_abs):
-            shutil.rmtree(item_path_abs)
-            return True, f"Carpeta '{item_name}' eliminada con éxito."
-        else:
-            return False, f"El elemento '{item_name}' no es un archivo ni carpeta válido."
-    except Exception as e:
-        return False, f"Error al eliminar '{item_name}': {str(e)}"
+    """Mueve un archivo o carpeta individual a la papelera de reciclaje."""
+    return move_to_trash(file_system_root, item_to_delete_segment)
 
 
 def process_move_item(file_system_root, item_to_move_segment, destination_relative_path_form):
@@ -373,3 +323,43 @@ def process_rename_item(file_system_root, item_relative_path, new_name_raw):
         return True, f"Renombrado a '{new_name}' con éxito."
     except OSError as e:
         return False, f"Error al renombrar: {str(e)}"
+
+
+def extract_zip_safely(file_system_root, zip_relative_path):
+    """Descomprime un archivo .zip en una subcarpeta segura previniendo Zip Slip."""
+    if not zip_relative_path or not is_safe_path(file_system_root, zip_relative_path):
+        return False, "Ruta de archivo ZIP no permitida."
+
+    zip_abs = os.path.join(file_system_root, zip_relative_path)
+    if not os.path.isfile(zip_abs) or not zipfile.is_zipfile(zip_abs):
+        return False, "El archivo no es un ZIP válido."
+
+    parent_dir = os.path.dirname(zip_abs)
+    base_folder = os.path.splitext(os.path.basename(zip_abs))[0] or "extraido"
+    target_dir = os.path.join(parent_dir, base_folder)
+
+    # Si la carpeta destino ya existe, añadir sufijo numérico
+    counter = 1
+    while os.path.exists(target_dir):
+        target_dir = os.path.join(parent_dir, f"{base_folder}_{counter}")
+        counter += 1
+
+    target_real = os.path.realpath(target_dir)
+    os.makedirs(target_dir, exist_ok=True)
+
+    try:
+        with zipfile.ZipFile(zip_abs, 'r') as zf:
+            members = zf.infolist()
+            # Validar todos los miembros contra Zip Slip antes de extraer
+            for member in members:
+                member_dest = os.path.realpath(os.path.join(target_real, member.filename))
+                if not (member_dest == target_real or member_dest.startswith(target_real + os.sep)):
+                    shutil.rmtree(target_dir, ignore_errors=True)
+                    return False, "El archivo ZIP contiene rutas peligrosas (Zip Slip bloqueado)."
+
+            zf.extractall(target_dir)
+        return True, f"ZIP descomprimido en '{os.path.basename(target_dir)}'."
+    except Exception as e:
+        shutil.rmtree(target_dir, ignore_errors=True)
+        return False, f"Error al descomprimir ZIP: {str(e)}"
+

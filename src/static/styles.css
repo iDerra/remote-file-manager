@@ -1234,3 +1234,66 @@ input[type="checkbox"] {
         display: none;
     }
 }
+
+/* ==========================================================================
+   EXTRAS FASE 5: ORDENACIÓN, EDITOR DE TEXTO, LOGS Y PAPELERA
+   ========================================================================== */
+.sort-header {
+    color: var(--text-secondary);
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.sort-header:hover {
+    color: var(--primary);
+}
+
+.code-textarea {
+    width: 100%;
+    min-height: 360px;
+    padding: 14px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.86rem;
+    line-height: 1.5;
+    background: var(--bg-input);
+    color: var(--text-primary);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    resize: vertical;
+}
+
+.code-textarea:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px var(--primary-soft);
+}
+
+.log-viewer {
+    background: #090d16;
+    color: #e2e8f0;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    padding: 14px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.78rem;
+    line-height: 1.45;
+    max-height: 300px;
+    overflow: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.trash-item-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 11px 12px;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.trash-item-row:last-child {
+    border-bottom: none;
+}
+

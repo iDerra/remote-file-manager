@@ -44,20 +44,23 @@
                             <span id="hw-temp">-</span>
                         </div>
                         <div id="hw-smart-extra" class="metric-sub"></div>
+                        <div id="hw-smart-cycles" class="metric-sub"></div>
                     </div>
 
                     <div class="metric-tile">
-                        <div class="metric-label"><i class="fas fa-bolt"></i> Energía del motor</div>
+                        <div class="metric-label"><i class="fas fa-bolt"></i> Energía y E/S en vivo</div>
                         <div class="metric-value">
                             <span id="hw-power">-</span>
                         </div>
-                        <div class="metric-sub">
-                            Indica si los platos están girando o en reposo (algunas carcasas USB no reportan este estado).
-                        </div>
+                        <div id="live-disk-io" class="metric-sub">Disco: midiendo...</div>
+                        <div id="live-net-io" class="metric-sub">Red: midiendo...</div>
                     </div>
                 </div>
 
                 <div class="maintenance-bar">
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="runSmartShortTest()" id="btn-smart-test" title="Ejecuta un autodiagnóstico corto (~2 min) en el disco">
+                        <i class="fas fa-stethoscope"></i> Test S.M.A.R.T. corto
+                    </button>
                     <button type="button" class="btn btn-outline-warning btn-sm" onclick="cleanOrphanParts()" id="btn-clean-parts">
                         <i class="fas fa-broom"></i> Limpiar temporales (.part y ZIPs)
                     </button>
@@ -72,6 +75,7 @@
         <div id="pi-status-section" class="card" style="display: none;">
             <div class="card-header" style="margin-bottom: 6px;">
                 <h3 class="card-title"><i class="fas fa-microchip"></i> Estado de la Raspberry Pi 4</h3>
+                <span id="pi-throttle-badge" class="badge badge-neutral" style="display: none;"></span>
             </div>
             <div class="telemetry-grid">
                 <div class="metric-tile">
@@ -96,6 +100,19 @@
                         <div id="pi-sd-bar" class="progress-bar-fill" style="width: 0%;">0%</div>
                     </div>
                 </div>
+            </div>
+        </div>
+
+        <!-- Tarjeta 3: Top 5 carpetas más pesadas (bajo demanda) -->
+        <div class="card">
+            <div class="card-header" style="margin-bottom: 10px;">
+                <h3 class="card-title"><i class="fas fa-chart-bar"></i> Carpetas que más espacio ocupan</h3>
+                <button type="button" id="btn-analyze-folders" class="btn btn-secondary btn-sm">
+                    <i class="fas fa-search"></i> Analizar espacio
+                </button>
+            </div>
+            <div id="top-folders-container" class="text-muted-sm">
+                Pulsa «Analizar espacio» para calcular el Top 5 de carpetas en la raíz del disco externo.
             </div>
         </div>
     </div>

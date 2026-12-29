@@ -58,9 +58,9 @@ document.addEventListener('DOMContentLoaded', function () {
             e.preventDefault();
             const itemName = form.dataset.itemName || 'este elemento';
             const ok = await showConfirmModal({
-                title: 'Eliminar elemento',
-                message: `¿Seguro que quieres eliminar "${itemName}"? Esta acción es irreversible.`,
-                confirmText: 'Eliminar',
+                title: 'Enviar a la papelera',
+                message: `¿Mover "${itemName}" a la papelera de reciclaje? Podrás restaurarlo después si cambias de opinión.`,
+                confirmText: 'Enviar a la papelera',
                 danger: true,
             });
             if (ok) form.submit();

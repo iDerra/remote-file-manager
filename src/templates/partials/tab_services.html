@@ -24,6 +24,19 @@
             <button type="button" class="btn btn-outline-warning" onclick="controlDLNA('rescan')" style="margin-left: auto;">
                 <i class="fas fa-search"></i> Forzar escaneo
             </button>
+            <button type="button" id="toggle-dlna-logs-btn" class="btn btn-secondary">
+                <i class="fas fa-terminal"></i> Ver logs
+            </button>
+        </div>
+
+        <div id="dlna-logs-wrapper" style="display: none; margin-top: 16px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                <span class="text-muted-sm" id="dlna-logs-source">Últimas líneas de MiniDLNA</span>
+                <button type="button" id="refresh-dlna-logs-btn" class="btn btn-secondary btn-sm">
+                    <i class="fas fa-sync-alt"></i> Recargar logs
+                </button>
+            </div>
+            <pre id="dlna-logs-box" class="log-viewer">Cargando logs...</pre>
         </div>
     </div>
 </div>

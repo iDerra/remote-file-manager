@@ -396,3 +396,45 @@ def cleanup_orphan_parts():
     except Exception as e:
         current_app.logger.error(f"Error during orphan cleanup: {e}")
         return jsonify({"success": False, "message": f"Error del sistema: {str(e)}"}), 500
+
+
+MAX_TEXT_EDIT_BYTES = 1024 * 1024  # 1 MB máx. para leer/editar texto en web
+
+
+@files_bp.route('/api/text_file/<path:filepath>', methods=['GET', 'POST'])
+def api_text_file(filepath):
+    FILE_SYSTEM_ROOT = current_app.config['FILE_SYSTEM_ROOT']
+    filepath = unquote(filepath)
+
+    if not is_safe_path(FILE_SYSTEM_ROOT, filepath):
+        return jsonify({"success": False, "message": "Ruta no permitida."}), 403
+
+    abs_path = os.path.join(FILE_SYSTEM_ROOT, filepath)
+    if not os.path.isfile(abs_path):
+        return jsonify({"success": False, "message": "Archivo no encontrado."}), 404
+
+    if request.method == 'GET':
+        try:
+            size = os.path.getsize(abs_path)
+            if size > MAX_TEXT_EDIT_BYTES:
+                return jsonify({"success": False, "message": "El archivo supera 1 MB y no puede abrirse en el editor web."}), 413
+            with open(abs_path, 'r', encoding='utf-8', errors='replace') as f:
+                content = f.read()
+            return jsonify({"success": True, "name": os.path.basename(abs_path), "content": content})
+        except OSError as e:
+            return jsonify({"success": False, "message": f"Error al leer archivo: {str(e)}"}), 500
+
+    # POST: guardar cambios
+    data = request.get_json() or {}
+    new_content = data.get('content')
+    if new_content is None or not isinstance(new_content, str):
+        return jsonify({"success": False, "message": "Contenido inválido."}), 400
+    if len(new_content.encode('utf-8')) > MAX_TEXT_EDIT_BYTES * 2:
+        return jsonify({"success": False, "message": "El contenido excede el tamaño máximo permitido."}), 413
+
+    try:
+        with open(abs_path, 'w', encoding='utf-8') as f:
+            f.write(new_content)
+        return jsonify({"success": True, "message": "Archivo guardado correctamente."})
+    except OSError as e:
+        return jsonify({"success": False, "message": f"Error al guardar archivo: {str(e)}"}), 500

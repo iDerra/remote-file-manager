@@ -104,9 +104,57 @@ def list_torrents():
                 "ratio": round(ratio, 2),
                 "errorString": getattr(t, 'error_string', '')
             })
-        return jsonify({"success": True, "torrents": torrents_data})
+
+        alt_speed_enabled = False
+        try:
+            sess = tc.get_session()
+            alt_speed_enabled = bool(getattr(sess, 'alt_speed_enabled', False))
+        except Exception:
+            pass
+
+        return jsonify({
+            "success": True,
+            "torrents": torrents_data,
+            "altSpeedEnabled": alt_speed_enabled,
+        })
     except Exception as e:
         current_app.logger.error(f"Error listing torrents: {e}")
+        return jsonify({"success": False, "message": str(e)}), 500
+
+
+@torrents_bp.route('/api/torrents/alt-speed', methods=['POST'])
+def toggle_alt_speed():
+    try:
+        data = request.get_json() or {}
+        enabled = bool(data.get('enabled', False))
+        tc = get_transmission_client()
+        tc.set_session(alt_speed_enabled=enabled)
+        msg = "Modo Tortuga activado (límite de velocidad)." if enabled else "Modo Tortuga desactivado (velocidad normal)."
+        return jsonify({"success": True, "enabled": enabled, "message": msg})
+    except Exception as e:
+        current_app.logger.error(f"Error toggling alt-speed: {e}")
+        return jsonify({"success": False, "message": str(e)}), 500
+
+
+@torrents_bp.route('/api/torrents/files/<int:torrent_id>', methods=['GET'])
+def torrent_files(torrent_id):
+    try:
+        tc = get_transmission_client()
+        t = tc.get_torrent(torrent_id)
+        files_list = []
+        for f in t.get_files():
+            length = getattr(f, 'size', 0) or 0
+            completed = getattr(f, 'completed', 0) or 0
+            pct = round((completed / length) * 100, 1) if length > 0 else 100.0
+            files_list.append({
+                "name": f.name,
+                "size": length,
+                "completed": completed,
+                "progress": pct,
+            })
+        return jsonify({"success": True, "name": t.name, "files": files_list})
+    except Exception as e:
+        current_app.logger.error(f"Error fetching torrent files: {e}")
         return jsonify({"success": False, "message": str(e)}), 500
 
 
@@ -117,10 +165,22 @@ def torrent_action():
         torrent_id = data.get('id')
         action = data.get('action')
 
-        if torrent_id is None or action not in ('start', 'stop'):
-            return jsonify({"success": False, "message": "Parámetros inválidos."}), 400
+        if action not in ('start', 'stop', 'start_all', 'stop_all'):
+            return jsonify({"success": False, "message": "Acción inválida."}), 400
 
         tc = get_transmission_client()
+        if action == 'start_all':
+            tc.start_all()
+            return jsonify({"success": True, "message": "Todos los torrents reanudados."})
+        elif action == 'stop_all':
+            all_ids = [t.id for t in tc.get_torrents()]
+            if all_ids:
+                tc.stop_torrent(all_ids)
+            return jsonify({"success": True, "message": "Todos los torrents pausados."})
+
+        if torrent_id is None:
+            return jsonify({"success": False, "message": "ID de torrent requerido."}), 400
+
         if action == 'start':
             tc.start_torrent(torrent_id)
             return jsonify({"success": True, "message": "Torrent reanudado."})

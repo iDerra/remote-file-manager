@@ -91,9 +91,24 @@ document.addEventListener('DOMContentLoaded', function () {
                         if (data.reallocated_sectors !== null && data.reallocated_sectors !== undefined) {
                             extraLines.push(`Sectores reasignados: ${data.reallocated_sectors}`);
                         }
+                        if (data.pending_sectors !== null && data.pending_sectors !== undefined) {
+                            extraLines.push(`Pendientes: ${data.pending_sectors}`);
+                        }
                         smartExtraEl.textContent = extraLines.length
                             ? extraLines.join(' · ')
                             : 'Autodiagnóstico S.M.A.R.T. (ideal < 50 °C).';
+                    }
+
+                    const cyclesEl = document.getElementById('hw-smart-cycles');
+                    if (cyclesEl) {
+                        const cycleParts = [];
+                        if (data.start_stop_count !== null && data.start_stop_count !== undefined) {
+                            cycleParts.push(`Arranques: ${data.start_stop_count}`);
+                        }
+                        if (data.load_cycle_count !== null && data.load_cycle_count !== undefined) {
+                            cycleParts.push(`Ciclos cabezal: ${data.load_cycle_count}`);
+                        }
+                        cyclesEl.textContent = cycleParts.join(' · ');
                     }
 
                     // Estado de la Raspberry Pi
@@ -101,6 +116,13 @@ document.addEventListener('DOMContentLoaded', function () {
                     if (piSection && data.pi) {
                         const pi = data.pi;
                         piSection.style.display = 'block';
+
+                        const throttleBadge = document.getElementById('pi-throttle-badge');
+                        if (throttleBadge && pi.throttle_status) {
+                            throttleBadge.style.display = 'inline-flex';
+                            throttleBadge.className = pi.throttle_ok ? 'badge badge-success' : 'badge badge-warning';
+                            throttleBadge.textContent = pi.throttle_status;
+                        }
 
                         const cpuTempEl = document.getElementById('pi-cpu-temp');
                         if (cpuTempEl) {
@@ -179,6 +201,134 @@ document.addEventListener('DOMContentLoaded', function () {
 
     if (diskTabBtn) {
         diskTabBtn.addEventListener('click', () => loadDiskInfo(false));
+    }
+
+    // --- Telemetría E/S en tiempo real (Disco MB/s + Red Mbps) ---
+    let lastLiveSample = null;
+    function pollLiveIoStats() {
+        const diskTab = document.getElementById('tab-disk');
+        if (document.hidden || !diskTab || !diskTab.classList.contains('active')) {
+            lastLiveSample = null;
+            return;
+        }
+        fetch('/api/system-live')
+            .then((r) => r.json())
+            .then((sample) => {
+                if (!sample.success) return;
+                if (lastLiveSample && sample.ts > lastLiveSample.ts) {
+                    const dt = sample.ts - lastLiveSample.ts;
+                    const readMBs = Math.max(0, sample.disk_read_bytes - lastLiveSample.disk_read_bytes) / (1024 * 1024) / dt;
+                    const writeMBs = Math.max(0, sample.disk_write_bytes - lastLiveSample.disk_write_bytes) / (1024 * 1024) / dt;
+                    const rxMbps = (Math.max(0, sample.net_rx_bytes - lastLiveSample.net_rx_bytes) * 8) / 1000000 / dt;
+                    const txMbps = (Math.max(0, sample.net_tx_bytes - lastLiveSample.net_tx_bytes) * 8) / 1000000 / dt;
+
+                    const diskIoEl = document.getElementById('live-disk-io');
+                    const netIoEl = document.getElementById('live-net-io');
+                    if (diskIoEl) diskIoEl.textContent = `Disco: ↓ ${readMBs.toFixed(2)} MB/s · ↑ ${writeMBs.toFixed(2)} MB/s`;
+                    if (netIoEl) netIoEl.textContent = `Red: ↓ ${rxMbps.toFixed(2)} Mbps · ↑ ${txMbps.toFixed(2)} Mbps`;
+                }
+                if (sample.cpu_temp !== null && sample.cpu_temp !== undefined) {
+                    const cpuTempEl = document.getElementById('pi-cpu-temp');
+                    if (cpuTempEl) cpuTempEl.textContent = `${sample.cpu_temp} °C`;
+                }
+                lastLiveSample = sample;
+            })
+            .catch(() => {});
+    }
+    setInterval(pollLiveIoStats, 2500);
+
+    // --- Test S.M.A.R.T. corto ---
+    window.runSmartShortTest = async function () {
+        const ok = await showConfirmModal({
+            title: 'Iniciar test S.M.A.R.T. corto',
+            message: 'Se lanzará un autodiagnóstico rápido en el disco externo (tarda unos 2 minutos en segundo plano). ¿Continuar?',
+            confirmText: 'Iniciar test',
+            danger: false,
+        });
+        if (!ok) return;
+
+        const btn = document.getElementById('btn-smart-test');
+        if (btn) btn.disabled = true;
+        fetch('/api/disk-smart-test', {
+            method: 'POST',
+            headers: { 'X-CSRF-Token': getCsrfToken() },
+        })
+            .then((r) => r.json())
+            .then((data) => {
+                if (btn) btn.disabled = false;
+                showToast(data.message, data.success ? 'success' : 'danger', 6000);
+            })
+            .catch(() => {
+                if (btn) btn.disabled = false;
+                showToast('Error de red al lanzar el test S.M.A.R.T.', 'danger');
+            });
+    };
+
+    // --- Top 5 carpetas más pesadas ---
+    const analyzeFoldersBtn = document.getElementById('btn-analyze-folders');
+    const topFoldersContainer = document.getElementById('top-folders-container');
+    if (analyzeFoldersBtn && topFoldersContainer) {
+        analyzeFoldersBtn.addEventListener('click', () => {
+            analyzeFoldersBtn.disabled = true;
+            topFoldersContainer.innerHTML = '<p class="loading-text"><i class="fas fa-spinner fa-spin"></i> Calculando tamaños de carpetas...</p>';
+
+            fetch('/api/disk-top-folders', {
+                method: 'POST',
+                headers: { 'X-CSRF-Token': getCsrfToken() },
+            })
+                .then((r) => r.json())
+                .then((data) => {
+                    analyzeFoldersBtn.disabled = false;
+                    topFoldersContainer.textContent = '';
+                    if (!data.success) {
+                        topFoldersContainer.textContent = 'Error: ' + data.message;
+                        return;
+                    }
+                    if (!data.folders || data.folders.length === 0) {
+                        topFoldersContainer.textContent = 'No se encontraron carpetas en la raíz.';
+                        return;
+                    }
+                    const maxSize = Math.max(1, data.folders[0].size);
+                    data.folders.forEach((folder) => {
+                        const row = document.createElement('div');
+                        row.style.marginBottom = '12px';
+
+                        const head = document.createElement('div');
+                        head.style.display = 'flex';
+                        head.style.justifyContent = 'space-between';
+                        head.style.marginBottom = '4px';
+                        head.style.fontSize = '0.88rem';
+
+                        const nameSpan = document.createElement('span');
+                        nameSpan.style.fontWeight = '600';
+                        nameSpan.style.color = 'var(--text-primary)';
+                        nameSpan.textContent = folder.name;
+
+                        const sizeSpan = document.createElement('span');
+                        sizeSpan.className = 'text-muted-sm';
+                        sizeSpan.textContent = formatBytesToGB(folder.size);
+
+                        head.appendChild(nameSpan);
+                        head.appendChild(sizeSpan);
+
+                        const barWrap = document.createElement('div');
+                        barWrap.className = 'progress-bar-container';
+                        barWrap.style.height = '10px';
+                        const barFill = document.createElement('div');
+                        barFill.className = 'progress-bar-fill';
+                        barFill.style.width = Math.max(3, (folder.size / maxSize) * 100).toFixed(1) + '%';
+                        barWrap.appendChild(barFill);
+
+                        row.appendChild(head);
+                        row.appendChild(barWrap);
+                        topFoldersContainer.appendChild(row);
+                    });
+                })
+                .catch(() => {
+                    analyzeFoldersBtn.disabled = false;
+                    topFoldersContainer.textContent = 'Error de red al analizar carpetas.';
+                });
+        });
     }
 
     window.safeEjectDisk = async function () {

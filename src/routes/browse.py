@@ -3,11 +3,19 @@ import math
 from flask import Blueprint, render_template, url_for, abort, current_app, jsonify, request
 from utils.utilsHandler import get_item_details, is_safe_path
 from urllib.parse import unquote
-from utils.hardware import get_system_disk_info, get_raspberry_pi_info, safely_unmount_disk
+from utils.hardware import (
+    get_system_disk_info,
+    get_raspberry_pi_info,
+    get_live_io_stats,
+    run_smart_short_test,
+    get_top_folders,
+    safely_unmount_disk,
+)
+from utils.trash import list_trash_items
 
 browse_bp = Blueprint('browse', __name__)
 
-HIDDEN_INTERNAL_DIRS = {'.tmp_zips'}
+HIDDEN_INTERNAL_DIRS = {'.tmp_zips', '.trash'}
 
 @browse_bp.route('/')
 @browse_bp.route('/browse/')
@@ -34,6 +42,13 @@ def browse_directory(subpath=''):
     per_page = request.args.get('per_page', 50, type=int)
     search_query = request.args.get('q', '').strip()
     search_recursive = request.args.get('recursive', '') == '1'
+    sort_by = request.args.get('sort', 'name')
+    if sort_by not in ('name', 'size', 'modified'):
+        sort_by = 'name'
+    sort_order = request.args.get('order', 'asc')
+    if sort_order not in ('asc', 'desc'):
+        sort_order = 'asc'
+    reverse_sort = (sort_order == 'desc')
 
     items_to_display = []
     search_truncated = False
@@ -92,17 +107,33 @@ def browse_directory(subpath=''):
                 q_lower = search_query.lower()
                 all_item_names = [n for n in all_item_names if q_lower in n.lower()]
 
-            dir_names = []
-            file_names = []
+            dir_entries = []
+            file_entries = []
             for name in all_item_names:
-                if os.path.isdir(os.path.join(current_path_abs, name)):
-                    dir_names.append(name)
+                full_p = os.path.join(current_path_abs, name)
+                try:
+                    st = os.stat(full_p)
+                    mtime = st.st_mtime
+                    fsize = st.st_size
+                except OSError:
+                    mtime = 0
+                    fsize = 0
+                if os.path.isdir(full_p):
+                    dir_entries.append((name, 0, mtime))
                 else:
-                    file_names.append(name)
+                    file_entries.append((name, fsize, mtime))
 
-            dir_names.sort(key=str.lower)
-            file_names.sort(key=str.lower)
-            all_sorted_names = dir_names + file_names
+            if sort_by == 'size':
+                dir_entries.sort(key=lambda x: x[0].lower())
+                file_entries.sort(key=lambda x: (x[1], x[0].lower()), reverse=reverse_sort)
+            elif sort_by == 'modified':
+                dir_entries.sort(key=lambda x: x[2], reverse=reverse_sort)
+                file_entries.sort(key=lambda x: x[2], reverse=reverse_sort)
+            else:
+                dir_entries.sort(key=lambda x: x[0].lower(), reverse=reverse_sort)
+                file_entries.sort(key=lambda x: x[0].lower(), reverse=reverse_sort)
+
+            all_sorted_names = [x[0] for x in dir_entries] + [x[0] for x in file_entries]
 
             total_items = len(all_sorted_names)
             total_pages = math.ceil(total_items / per_page) if total_items > 0 else 1
@@ -156,6 +187,8 @@ def browse_directory(subpath=''):
         else:
             parent_path_url = url_for('browse.browse_directory')
 
+    trash_count = len(list_trash_items(FILE_SYSTEM_ROOT))
+
     return render_template('index.html',
                            items=items_to_display,
                            current_directory_display=display_current_folder_name,
@@ -167,6 +200,9 @@ def browse_directory(subpath=''):
                            search_query=search_query,
                            search_recursive=search_recursive,
                            search_truncated=search_truncated,
+                           sort_by=sort_by,
+                           sort_order=sort_order,
+                           trash_count=trash_count,
                            page=page,
                            total_pages=total_pages,
                            total_items=total_items)
@@ -226,6 +262,29 @@ def api_unmount_disk():
         return jsonify({"success": success, "message": message})
     except Exception as e:
         return jsonify({"success": False, "message": f"Error del sistema: {str(e)}"})
+
+
+@browse_bp.route('/api/system-live', methods=['GET'])
+def api_system_live():
+    FILE_SYSTEM_ROOT = current_app.config['FILE_SYSTEM_ROOT']
+    try:
+        return jsonify(get_live_io_stats(FILE_SYSTEM_ROOT))
+    except Exception as e:
+        return jsonify({"success": False, "message": str(e)}), 500
+
+
+@browse_bp.route('/api/disk-smart-test', methods=['POST'])
+def api_disk_smart_test():
+    FILE_SYSTEM_ROOT = current_app.config['FILE_SYSTEM_ROOT']
+    success, message = run_smart_short_test(FILE_SYSTEM_ROOT)
+    return jsonify({"success": success, "message": message}), (200 if success else 500)
+
+
+@browse_bp.route('/api/disk-top-folders', methods=['POST'])
+def api_disk_top_folders():
+    FILE_SYSTEM_ROOT = current_app.config['FILE_SYSTEM_ROOT']
+    success, message, folders = get_top_folders(FILE_SYSTEM_ROOT, exclude_dirs=HIDDEN_INTERNAL_DIRS, limit=5)
+    return jsonify({"success": success, "message": message, "folders": folders}), (200 if success else 500)
 
 
 @browse_bp.route('/api/folders-lazy', methods=['POST'])

@@ -1,4 +1,5 @@
 from flask import Blueprint, jsonify
+import os
 import re
 import subprocess
 import urllib.request
@@ -47,3 +48,33 @@ def control_minidlna(action):
         return jsonify({"success": False, "message": f"Error del sistema al ejecutar '{action}'."}), 500
     except Exception as e:
         return jsonify({"success": False, "message": str(e)}), 500
+
+
+@media_server_bp.route('/api/services/minidlna/logs', methods=['GET'])
+def minidlna_logs():
+    """Devuelve las últimas 60 líneas del log de MiniDLNA."""
+    log_candidates = ['/var/log/minidlna/minidlna.log', '/var/log/minidlna.log']
+    for path in log_candidates:
+        if os.path.isfile(path):
+            try:
+                with open(path, 'r', encoding='utf-8', errors='replace') as f:
+                    lines = f.readlines()[-60:]
+                return jsonify({"success": True, "source": path, "logs": ''.join(lines)})
+            except OSError:
+                pass
+
+    # Fallback a journalctl (sin sudo; funciona si el usuario está en systemd-journal)
+    try:
+        res = subprocess.run(
+            ['journalctl', '-u', 'minidlna', '-n', '60', '--no-pager'],
+            capture_output=True, text=True, timeout=4
+        )
+        if res.returncode == 0 and res.stdout.strip():
+            return jsonify({"success": True, "source": "journalctl", "logs": res.stdout})
+    except Exception:
+        pass
+
+    return jsonify({
+        "success": False,
+        "message": "No se pudieron leer los logs de MiniDLNA (revisa permisos en /var/log/minidlna/)."
+    }), 404

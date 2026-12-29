@@ -170,3 +170,83 @@
         </div>
     </div>
 </div>
+
+<!-- Modal: Papelera de Reciclaje -->
+<div id="trash-modal" class="modal">
+    <div class="modal-content modal-lg">
+        <div class="modal-header">
+            <h4><i class="fas fa-trash-restore" style="color: var(--danger);"></i> Papelera de reciclaje</h4>
+            <span class="modal-close-btn close-trash-modal" title="Cerrar">&times;</span>
+        </div>
+        <div class="modal-body">
+            <p class="text-muted-sm" style="margin-bottom: 12px;">
+                Los archivos eliminados se guardan aquí temporalmente para evitar borrados accidentales.
+            </p>
+            <div id="trash-list-container">
+                <p class="loading-text"><i class="fas fa-spinner fa-spin"></i> Cargando papelera...</p>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button type="button" id="empty-trash-btn" class="btn btn-outline-danger" style="margin-right: auto;">
+                <i class="fas fa-trash"></i> Vaciar papelera
+            </button>
+            <button type="button" class="btn btn-secondary close-trash-modal">Cerrar</button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Visor de Imágenes (Lightbox) -->
+<div id="image-lightbox-modal" class="modal" style="z-index: 9998;">
+    <div class="modal-content modal-lg video-modal-content">
+        <div class="modal-header">
+            <h4><i class="fas fa-image" style="color: #06b6d4;"></i> <span id="lightbox-title"></span></h4>
+            <div style="display: flex; align-items: center; gap: 10px;">
+                <a id="lightbox-download-link" href="#" class="btn btn-secondary btn-sm" title="Descargar imagen">
+                    <i class="fas fa-download"></i> Descargar
+                </a>
+                <span class="modal-close-btn close-lightbox-modal" title="Cerrar">&times;</span>
+            </div>
+        </div>
+        <div class="modal-body video-modal-body" style="padding: 16px;">
+            <img id="lightbox-img" src="" alt="Vista previa" style="max-width: 100%; max-height: 75vh; object-fit: contain; border-radius: 8px;">
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Visor / Editor de Texto -->
+<div id="text-editor-modal" class="modal" style="z-index: 9997;">
+    <div class="modal-content modal-lg">
+        <div class="modal-header">
+            <h4><i class="fas fa-file-code" style="color: var(--primary);"></i> <span id="text-editor-title">Archivo</span></h4>
+            <span class="modal-close-btn close-text-editor-modal" title="Cerrar">&times;</span>
+        </div>
+        <div class="modal-body">
+            <textarea id="text-editor-textarea" class="code-textarea" spellcheck="false" rows="18"></textarea>
+        </div>
+        <div class="modal-footer">
+            <button type="button" class="btn btn-secondary close-text-editor-modal">Cancelar</button>
+            <button type="button" id="text-editor-save-btn" class="btn btn-primary">
+                <i class="fas fa-save"></i> Guardar cambios
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Archivos internos de un Torrent -->
+<div id="torrent-files-modal" class="modal">
+    <div class="modal-content modal-lg">
+        <div class="modal-header">
+            <h4><i class="fas fa-list-ul" style="color: var(--primary);"></i> <span id="torrent-files-title">Archivos del torrent</span></h4>
+            <span class="modal-close-btn close-torrent-files-modal" title="Cerrar">&times;</span>
+        </div>
+        <div class="modal-body">
+            <div id="torrent-files-container">
+                <p class="loading-text"><i class="fas fa-spinner fa-spin"></i> Cargando archivos...</p>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button type="button" class="btn btn-secondary close-torrent-files-modal">Cerrar</button>
+        </div>
+    </div>
+</div>
+
