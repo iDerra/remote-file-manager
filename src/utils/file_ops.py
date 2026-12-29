@@ -41,8 +41,21 @@ def generate_vtt_stream(abs_path, stream_index):
         '-f', 'webvtt', '-'
     ]
     process = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-    for chunk in iter(lambda: process.stdout.read(4096), b''):
-        yield chunk
+    try:
+        for chunk in iter(lambda: process.stdout.read(4096), b''):
+            yield chunk
+    finally:
+        if process.stdout:
+            process.stdout.close()
+        if process.poll() is None:
+            process.terminate()
+            try:
+                process.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
+        else:
+            process.wait()
 
 def process_multiple_deletions(file_system_root, items_unquoted):
     """
@@ -112,7 +125,22 @@ def process_multiple_moves(file_system_root, items_unquoted, normalized_destinat
     overall_success_flag = True
     any_successful_moves = False
     
+    if not is_safe_path(file_system_root, normalized_destination):
+        return False, False, [{
+            "item_name": normalized_destination or "Destination",
+            "item_path": normalized_destination,
+            "success": False,
+            "message": "Invalid or not allowed destination path."
+        }]
+
     destination_directory_abs = os.path.join(file_system_root, normalized_destination)
+    if not os.path.isdir(destination_directory_abs):
+        return False, False, [{
+            "item_name": normalized_destination or "Destination",
+            "item_path": normalized_destination,
+            "success": False,
+            "message": "Destination directory does not exist."
+        }]
 
     for item_segment_unquoted in items_unquoted:
         item_name_display = os.path.basename(item_segment_unquoted) if item_segment_unquoted else "Invalid Item Path"

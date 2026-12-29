@@ -99,19 +99,32 @@ document.addEventListener('DOMContentLoaded', function() {
                                     const fileProgress = (currentChunk / totalChunks) * 100;
                                     
                                     if (uploadStatusText) {
-                                        uploadStatusText.innerHTML = `Uploading <strong>${currentFileNameForDisplay}</strong>: ${fileProgress.toFixed(0)}% <span style="color:#0d6efd; margin-left: 10px;"><i class="fas fa-tachometer-alt"></i> ${formatSpeed(speed)}</span>`;
+                                        uploadStatusText.textContent = '';
+                                        uploadStatusText.appendChild(document.createTextNode('Uploading '));
+                                        const strongName = document.createElement('strong');
+                                        strongName.textContent = currentFileNameForDisplay;
+                                        uploadStatusText.appendChild(strongName);
+                                        uploadStatusText.appendChild(document.createTextNode(`: ${fileProgress.toFixed(0)}% `));
+                                        const speedSpan = document.createElement('span');
+                                        speedSpan.style.color = '#0d6efd';
+                                        speedSpan.style.marginLeft = '10px';
+                                        const speedIcon = document.createElement('i');
+                                        speedIcon.className = 'fas fa-tachometer-alt';
+                                        speedSpan.appendChild(speedIcon);
+                                        speedSpan.appendChild(document.createTextNode(' ' + formatSpeed(speed)));
+                                        uploadStatusText.appendChild(speedSpan);
                                     }
                                     
                                     uploadChunk(); 
                                 } else {
                                     successfulUploadsCount++;
-                                    finishFileUpload(index, `<li style="color: green;">${currentFileNameForDisplay}: ${response.message}</li>`);
+                                    finishFileUpload(index, `${currentFileNameForDisplay}: ${response.message}`, 'green');
                                 }
                             } else {
-                                finishFileUpload(index, `<li style="color: red;">${currentFileNameForDisplay}: ${response.message}</li>`);
+                                finishFileUpload(index, `${currentFileNameForDisplay}: ${response.message}`, 'red');
                             }
                         } catch (e) {
-                            finishFileUpload(index, `<li style="color: red;">${currentFileNameForDisplay}: Error processing server response. ${e.message}</li>`);
+                            finishFileUpload(index, `${currentFileNameForDisplay}: Error processing server response. ${e.message}`, 'red');
                         }
                     } else {
                         let serverErrorMsg = `Upload error (HTTP ${xhr.status})`;
@@ -119,12 +132,12 @@ document.addEventListener('DOMContentLoaded', function() {
                             const errResponse = JSON.parse(xhr.responseText);
                             if(errResponse && errResponse.message) serverErrorMsg = errResponse.message;
                         } catch(e) {}
-                        finishFileUpload(index, `<li style="color: red;">${currentFileNameForDisplay}: ${serverErrorMsg}</li>`);
+                        finishFileUpload(index, `${currentFileNameForDisplay}: ${serverErrorMsg}`, 'red');
                     }
                 };
 
                 xhr.onerror = function() {
-                    finishFileUpload(index, `<li style="color: red;">${currentFileNameForDisplay}: Network or connection error.</li>`);
+                    finishFileUpload(index, `${currentFileNameForDisplay}: Network or connection error.`, 'red');
                 };
 
                 xhr.send(formData);
@@ -134,9 +147,14 @@ document.addEventListener('DOMContentLoaded', function() {
             uploadChunk();
         }
 
-        function finishFileUpload(index, statusMessageHtml) {
+        function finishFileUpload(index, statusMessageText, color) {
             processedFilesCount++;
-            if (individualFileStatusList) individualFileStatusList.innerHTML += statusMessageHtml;
+            if (individualFileStatusList) {
+                const li = document.createElement('li');
+                li.style.color = color || 'inherit';
+                li.textContent = statusMessageText;
+                individualFileStatusList.appendChild(li);
+            }
 
             const overallPercent = (processedFilesCount / totalFiles) * 100;
             if (progressBar) {

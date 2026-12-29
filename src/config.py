@@ -4,7 +4,8 @@ from dotenv import load_dotenv
 load_dotenv()
 
 PORT = 6061
-FILE_SYSTEM_ROOT = os.path.abspath(os.getenv("FILE_SYSTEM_ROOT"))
+_fs_root_env = os.getenv("FILE_SYSTEM_ROOT")
+FILE_SYSTEM_ROOT = os.path.abspath(_fs_root_env) if _fs_root_env else None
 SECRET_KEY = os.getenv("SECRET_KEY")
 DEBUG = True
 

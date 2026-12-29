@@ -301,6 +301,10 @@ def stream_file(filepath):
 def video_subtitles_info(filepath):
     FILE_SYSTEM_ROOT = current_app.config['FILE_SYSTEM_ROOT']
     filepath = unquote(filepath)
+
+    if not is_safe_path(FILE_SYSTEM_ROOT, filepath):
+        return jsonify({"success": False, "subtitles": []}), 403
+
     abs_path = os.path.join(FILE_SYSTEM_ROOT, filepath)
     
     if not os.path.isfile(abs_path):
@@ -317,6 +321,10 @@ def video_subtitles_info(filepath):
 def stream_subtitle(filepath, stream_index):
     FILE_SYSTEM_ROOT = current_app.config['FILE_SYSTEM_ROOT']
     filepath = unquote(filepath)
+
+    if not is_safe_path(FILE_SYSTEM_ROOT, filepath):
+        abort(404)
+
     abs_path = os.path.join(FILE_SYSTEM_ROOT, filepath)
     
     if not os.path.isfile(abs_path):

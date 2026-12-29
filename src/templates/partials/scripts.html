@@ -42,10 +42,18 @@ document.addEventListener('DOMContentLoaded', function() {
     document.addEventListener('DOMContentLoaded', function() {
         const addTorrentForm = document.getElementById('add-torrent-form');
         const feedbackDiv = document.getElementById('torrent-feedback');
+        function setTorrentFeedback(message, color) {
+            feedbackDiv.textContent = '';
+            const span = document.createElement('span');
+            span.style.color = color;
+            span.textContent = message;
+            feedbackDiv.appendChild(span);
+        }
+
         if (addTorrentForm) {
             addTorrentForm.addEventListener('submit', function(e) {
                 e.preventDefault();
-                feedbackDiv.innerHTML = '<span style="color: blue;">Sending to Transmission...</span>';
+                setTorrentFeedback('Sending to Transmission...', 'blue');
                 const formData = new FormData(addTorrentForm);
                 fetch('/api/torrents/add', {
                     method: 'POST',
@@ -54,62 +62,120 @@ document.addEventListener('DOMContentLoaded', function() {
                 .then(response => response.json())
                 .then(data => {
                     if (data.success) {
-                        feedbackDiv.innerHTML = `<span style="color: green;">${data.message}</span>`;
+                        setTorrentFeedback(data.message, 'green');
                         addTorrentForm.reset();
                         document.querySelector('#torrent_file + label .file-chosen-text').textContent = "Select...";
                         document.getElementById('download_path').value = '__root__';
                         document.getElementById('selected-path-display').textContent = 'Root Directory (/)';
                         updateTorrentList();
                     } else {
-                        feedbackDiv.innerHTML = `<span style="color: red;">${data.message}</span>`;
+                        setTorrentFeedback(data.message, 'red');
                     }
                 })
                 .catch(err => {
-                    feedbackDiv.innerHTML = `<span style="color: red;">Network error.</span>`;
+                    setTorrentFeedback('Network error.', 'red');
                 });
             });
         }
+        function renderTorrentMessageRow(tbody, text, color) {
+            tbody.textContent = '';
+            const tr = document.createElement('tr');
+            const td = document.createElement('td');
+            td.colSpan = 5;
+            td.style.textAlign = 'center';
+            td.style.color = color;
+            td.textContent = text;
+            tr.appendChild(td);
+            tbody.appendChild(tr);
+        }
         function updateTorrentList() {
-            if(!document.getElementById('tab-torrents').classList.contains('active')) return;
+            if (document.hidden || !document.getElementById('tab-torrents').classList.contains('active')) return;
             fetch('/api/torrents/list')
             .then(response => response.json())
             .then(data => {
                 const tbody = document.getElementById('torrent-list-body');
                 if (!data.success) {
-                    tbody.innerHTML = `<tr><td colspan="4" style="text-align: center; color: red;">Error: ${data.message}</td></tr>`;
+                    renderTorrentMessageRow(tbody, 'Error: ' + data.message, 'red');
                     return;
                 }
                 if (data.torrents.length === 0) {
-                    tbody.innerHTML = `<tr><td colspan="4" style="text-align: center; color: #888;">No active downloads at the moment.</td></tr>`;
+                    renderTorrentMessageRow(tbody, 'No active downloads at the moment.', '#888');
                     return;
                 }
-                tbody.innerHTML = '';
+                tbody.textContent = '';
                 data.torrents.forEach(t => {
                     let statusColor = '#6c757d';
-                    if(t.status === 'downloading') statusColor = '#007bff';
-                    else if(t.status === 'seeding') statusColor = '#28a745';
-                    else if(t.status === 'stopped') statusColor = '#dc3545';
-                    let errorHtml = t.errorString ? `<div style="color: red; font-size: 0.8em; margin-top: 4px;"><i class="fas fa-exclamation-triangle"></i> ${t.errorString}</div>` : '';
-                    tbody.innerHTML += `
-                        <tr>
-                            <td>
-                                <strong>${t.name}</strong>
-                                ${errorHtml}
-                            </td>
-                            <td>
-                                <div class="progress-bar-container" style="height: 15px;">
-                                    <div class="progress-bar-fill" style="width: ${t.progress}%; line-height: 15px; font-size: 0.7em;">${t.progress}%</div>
-                                </div>
-                            </td>
-                            <td>${t.downloadRate > 0 ? t.downloadRate + ' KB/s' : '-'}</td>
-                            <td><span style="color: ${statusColor}; font-weight: 500;">${t.status}</span></td>
-                            <td style="text-align: center;">
-                                <button class="btn btn-danger" style="padding: 2px 8px; font-size: 0.9em;" onclick="removeTorrent(${t.id})" title="Delete torrent and downloaded data">
-                                    <i class="fas fa-trash-alt"></i>
-                                </button>
-                            </td>
-                        </tr>
-                    `;
+                    if (t.status === 'downloading') statusColor = '#007bff';
+                    else if (t.status === 'seeding') statusColor = '#28a745';
+                    else if (t.status === 'stopped') statusColor = '#dc3545';
+
+                    const tr = document.createElement('tr');
+
+                    // Name + optional error
+                    const tdName = document.createElement('td');
+                    const strong = document.createElement('strong');
+                    strong.textContent = t.name;
+                    tdName.appendChild(strong);
+                    if (t.errorString) {
+                        const errDiv = document.createElement('div');
+                        errDiv.style.color = 'red';
+                        errDiv.style.fontSize = '0.8em';
+                        errDiv.style.marginTop = '4px';
+                        const errIcon = document.createElement('i');
+                        errIcon.className = 'fas fa-exclamation-triangle';
+                        errDiv.appendChild(errIcon);
+                        errDiv.appendChild(document.createTextNode(' ' + t.errorString));
+                        tdName.appendChild(errDiv);
+                    }
+                    tr.appendChild(tdName);
+
+                    // Progress
+                    const tdProgress = document.createElement('td');
+                    const progContainer = document.createElement('div');
+                    progContainer.className = 'progress-bar-container';
+                    progContainer.style.height = '15px';
+                    const progFill = document.createElement('div');
+                    progFill.className = 'progress-bar-fill';
+                    const safeProgress = Math.max(0, Math.min(100, Number(t.progress) || 0));
+                    progFill.style.width = safeProgress + '%';
+                    progFill.style.lineHeight = '15px';
+                    progFill.style.fontSize = '0.7em';
+                    progFill.textContent = safeProgress + '%';
+                    progContainer.appendChild(progFill);
+                    tdProgress.appendChild(progContainer);
+                    tr.appendChild(tdProgress);
+
+                    // Speed
+                    const tdSpeed = document.createElement('td');
+                    tdSpeed.textContent = t.downloadRate > 0 ? t.downloadRate + ' KB/s' : '-';
+                    tr.appendChild(tdSpeed);
+
+                    // Status
+                    const tdStatus = document.createElement('td');
+                    const statusSpan = document.createElement('span');
+                    statusSpan.style.color = statusColor;
+                    statusSpan.style.fontWeight = '500';
+                    statusSpan.textContent = t.status;
+                    tdStatus.appendChild(statusSpan);
+                    tr.appendChild(tdStatus);
+
+                    // Actions
+                    const tdActions = document.createElement('td');
+                    tdActions.style.textAlign = 'center';
+                    const delBtn = document.createElement('button');
+                    delBtn.type = 'button';
+                    delBtn.className = 'btn btn-danger';
+                    delBtn.style.padding = '2px 8px';
+                    delBtn.style.fontSize = '0.9em';
+                    delBtn.title = 'Delete torrent and downloaded data';
+                    const delIcon = document.createElement('i');
+                    delIcon.className = 'fas fa-trash-alt';
+                    delBtn.appendChild(delIcon);
+                    delBtn.addEventListener('click', () => removeTorrent(t.id));
+                    tdActions.appendChild(delBtn);
+                    tr.appendChild(tdActions);
+
+                    tbody.appendChild(tr);
                 });
             });
         }
@@ -123,10 +189,10 @@ document.addEventListener('DOMContentLoaded', function() {
                 .then(response => response.json())
                 .then(data => {
                     if (data.success) { updateTorrentList(); } 
-                    else { alert('Error deleting torrent: ' + data.message, 'error'); }
+                    else { alert('Error deleting torrent: ' + data.message); }
                 })
                 .catch(err => {
-                    alert('Network error while trying to delete the torrent.', 'error');
+                    alert('Network error while trying to delete the torrent.');
                 });
             }
         };
@@ -146,36 +212,133 @@ document.addEventListener('DOMContentLoaded', function() {
         
         let selectedTorrentPath = null;
         let displayFolderName = null;
+
+        function loadTorrentFoldersLazy(path) {
+            folderListContainer.innerHTML = '<p class="loading-text"><i class="fas fa-spinner fa-spin"></i> Loading folders...</p>';
+            fetch('/api/folders-lazy', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ path: path })
+            })
+            .then(response => response.json())
+            .then(data => {
+                folderListContainer.textContent = '';
+                if (data.error) {
+                    const p = document.createElement('p');
+                    p.className = 'loading-text';
+                    p.style.color = 'red';
+                    p.textContent = 'Error: ' + data.error;
+                    folderListContainer.appendChild(p);
+                    return;
+                }
+
+                selectedTorrentPath = data.current_path === '' ? '__root__' : data.current_path;
+                displayFolderName = data.current_path === '' ? 'Root Directory (/)' : '/' + data.current_path;
+                confirmFolderBtn.disabled = false;
+
+                const pathHeader = document.createElement('div');
+                pathHeader.style.padding = '10px';
+                pathHeader.style.fontWeight = 'bold';
+                pathHeader.style.backgroundColor = '#f8f9fa';
+                pathHeader.style.borderBottom = '1px solid #dee2e6';
+                pathHeader.style.marginBottom = '5px';
+                const headerIcon = document.createElement('i');
+                headerIcon.className = 'fas fa-bullseye';
+                headerIcon.style.color = '#007bff';
+                headerIcon.style.marginRight = '5px';
+                pathHeader.appendChild(headerIcon);
+                pathHeader.appendChild(document.createTextNode(' Destino: ' + displayFolderName));
+                folderListContainer.appendChild(pathHeader);
+
+                const ul = document.createElement('ul');
+                ul.classList.add('top-level-folder-list');
+                ul.style.listStyle = 'none';
+                ul.style.padding = '0';
+                ul.style.margin = '0';
+
+                if (data.parent_path !== null) {
+                    const li = document.createElement('li');
+                    li.classList.add('folder-item');
+                    const wrapper = document.createElement('div');
+                    wrapper.className = 'folder-content-wrapper';
+                    wrapper.style.padding = '10px';
+                    wrapper.style.cursor = 'pointer';
+                    wrapper.style.borderBottom = '1px solid #e9ecef';
+                    const upIcon = document.createElement('i');
+                    upIcon.className = 'fas fa-level-up-alt folder-icon-tree';
+                    upIcon.style.marginRight = '8px';
+                    upIcon.style.color = '#6c757d';
+                    const upSpan = document.createElement('span');
+                    upSpan.className = 'folder-name';
+                    upSpan.style.color = '#6c757d';
+                    upSpan.textContent = '.. (Carpeta anterior)';
+                    wrapper.appendChild(upIcon);
+                    wrapper.appendChild(upSpan);
+                    li.appendChild(wrapper);
+                    li.addEventListener('click', () => loadTorrentFoldersLazy(data.parent_path));
+                    ul.appendChild(li);
+                }
+
+                data.folders.forEach(folder => {
+                    const li = document.createElement('li');
+                    li.classList.add('folder-item');
+                    const wrapper = document.createElement('div');
+                    wrapper.className = 'folder-content-wrapper';
+                    wrapper.style.padding = '10px';
+                    wrapper.style.cursor = 'pointer';
+                    wrapper.style.borderBottom = '1px solid #e9ecef';
+                    const folderIcon = document.createElement('i');
+                    folderIcon.className = 'fas fa-folder folder-icon-tree';
+                    folderIcon.style.marginRight = '8px';
+                    folderIcon.style.color = '#FFD700';
+                    const nameSpan = document.createElement('span');
+                    nameSpan.className = 'folder-name';
+                    nameSpan.textContent = folder.name;
+                    wrapper.appendChild(folderIcon);
+                    wrapper.appendChild(nameSpan);
+                    li.appendChild(wrapper);
+                    li.addEventListener('click', () => loadTorrentFoldersLazy(folder.path));
+                    ul.appendChild(li);
+                });
+
+                if (data.folders.length === 0 && data.parent_path === null) {
+                    const li = document.createElement('li');
+                    const emptyDiv = document.createElement('div');
+                    emptyDiv.style.padding = '10px';
+                    emptyDiv.style.color = '#888';
+                    emptyDiv.textContent = 'No hay subcarpetas.';
+                    li.appendChild(emptyDiv);
+                    ul.appendChild(li);
+                }
+
+                folderListContainer.appendChild(ul);
+            })
+            .catch(() => {
+                folderListContainer.textContent = '';
+                const p = document.createElement('p');
+                p.className = 'loading-text';
+                p.style.color = 'red';
+                p.textContent = 'Network error while loading folders.';
+                folderListContainer.appendChild(p);
+            });
+        }
+
         function openTorrentModal() {
             folderModal.style.display = 'block';
             selectedTorrentPath = null;
             displayFolderName = null;
             confirmFolderBtn.disabled = true;
-            folderListContainer.innerHTML = '<p class="loading-text">Loading folders from Raspberry...</p>';
-            
-            fetch(listFoldersTreeApiUrl)
-            .then(response => response.json())
-            .then(data => {
-                if (data.error) {
-                    folderListContainer.innerHTML = `<p class="loading-text" style="color: red;">Error: ${data.error}</p>`;
-                    return;
-                }
-                folderListContainer.innerHTML = '';
-                const ul = document.createElement('ul');
-                ul.classList.add('top-level-folder-list');
-                const rootFolder = { name: 'Root Directory (/)', path: '__root__', children: data };
-                ul.appendChild(createSelectableFolderItem(rootFolder, true));
-                folderListContainer.appendChild(ul);
-            })
-            .catch(err => {
-                folderListContainer.innerHTML = `<p class="loading-text" style="color: red;">Network error while loading folders.</p>`;
-            });
+            const currentPath = hiddenDownloadPathInput.value === '__root__' ? '' : hiddenDownloadPathInput.value;
+            loadTorrentFoldersLazy(currentPath);
         }
         function closeTorrentModal() { folderModal.style.display = 'none'; }
         
         if (openFolderBtn) openFolderBtn.addEventListener('click', openTorrentModal);
         document.getElementById('close-torrent-folder-btn').addEventListener('click', closeTorrentModal);
         document.getElementById('cancel-torrent-folder-btn').addEventListener('click', closeTorrentModal);
+        window.addEventListener('click', function(event) {
+            if (event.target === folderModal) closeTorrentModal();
+        });
         confirmFolderBtn.addEventListener('click', () => {
             if (selectedTorrentPath !== null) {
                 hiddenDownloadPathInput.value = selectedTorrentPath; 
@@ -183,56 +346,6 @@ document.addEventListener('DOMContentLoaded', function() {
                 closeTorrentModal();
             }
         });
-        function createSelectableFolderItem(folderData, isRoot = false) {
-            const li = document.createElement('li');
-            li.classList.add('folder-item');
-            
-            const contentWrapper = document.createElement('div');
-            contentWrapper.classList.add('folder-content-wrapper');
-            
-            const toggleIcon = document.createElement('i');
-            toggleIcon.classList.add('fas', 'folder-toggle-icon');
-            if (folderData.children && folderData.children.length > 0) { toggleIcon.classList.add('fa-caret-right'); } 
-            else { toggleIcon.classList.add('no-children'); }
-            
-            const icon = document.createElement('i');
-            icon.classList.add('fas', isRoot ? 'fa-hdd' : 'fa-folder', 'folder-icon-tree');
-            
-            const span = document.createElement('span');
-            span.classList.add('folder-name');
-            span.textContent = folderData.name;
-            
-            contentWrapper.appendChild(toggleIcon);
-            contentWrapper.appendChild(icon);
-            contentWrapper.appendChild(span);
-            li.appendChild(contentWrapper);
-            
-            contentWrapper.addEventListener('click', (e) => {
-                e.stopPropagation();
-                document.querySelectorAll('#torrent-folder-list-container li').forEach(el => el.classList.remove('selected'));
-                li.classList.add('selected');
-                selectedTorrentPath = folderData.path;
-                displayFolderName = folderData.name;
-                confirmFolderBtn.disabled = false;
-            });
-            
-            if (folderData.children && folderData.children.length > 0) {
-                const subList = document.createElement('ul');
-                subList.classList.add('subfolder-list');
-                subList.style.display = 'none';
-                folderData.children.forEach(child => subList.appendChild(createSelectableFolderItem(child)));
-                li.appendChild(subList);
-                
-                toggleIcon.addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    const isExpanded = subList.style.display === 'block';
-                    subList.style.display = isExpanded ? 'none' : 'block';
-                    toggleIcon.classList.toggle('fa-caret-right', isExpanded);
-                    toggleIcon.classList.toggle('fa-caret-down', !isExpanded);
-                });
-            }
-            return li;
-        }
     });
 </script>
 
@@ -370,14 +483,44 @@ document.addEventListener('DOMContentLoaded', function() {
     
     let currentPlayingVideoPath = null;
     let currentPlayingIndex = null; 
+    document.addEventListener('DOMContentLoaded', function() {
+        document.querySelectorAll('.calc-folder-size-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                calculateFolderSize(btn.dataset.idPath, btn);
+            });
+        });
+
+        document.querySelectorAll('.delete-item-form').forEach(form => {
+            form.addEventListener('submit', (e) => {
+                const itemName = form.dataset.itemName || 'este elemento';
+                if (!confirm(`Are you sure you want to delete '${itemName}'?\n\nTHIS ACTION IS IRREVERSIBLE.`)) {
+                    e.preventDefault();
+                }
+            });
+        });
+
+        document.querySelectorAll('.video-toggle-link').forEach(link => {
+            link.addEventListener('click', () => {
+                toggleVideoDetails(link.dataset.index, link.dataset.idPath, link.dataset.streamUrl);
+            });
+        });
+
+        document.querySelectorAll('.video-thumbnail').forEach(thumb => {
+            thumb.addEventListener('click', () => {
+                openVideoPlayer(thumb.dataset.streamUrl, thumb.dataset.idPath, thumb.dataset.title);
+            });
+        });
+    });
+
     function openVideoPlayer(streamUrl, idPath, title) {
         const modal = document.getElementById('video-player-modal');
         const player = document.getElementById('main-video-player');
         const titleSpan = document.getElementById('video-modal-title');
         
         currentPlayingVideoPath = idPath;
+        currentPlayingIndex = null;
         document.querySelectorAll('.video-details-row').forEach(row => {
-            if (row.innerHTML.includes(idPath)) {
+            if (row.dataset.idPath === idPath) {
                 currentPlayingIndex = row.id.replace('video-details-', '');
             }
         });
@@ -471,8 +614,8 @@ document.addEventListener('DOMContentLoaded', function() {
         function formatBytesToGB(bytes) {
             return (bytes / (1024 * 1024 * 1024)).toFixed(2) + ' GB';
         }
-        function loadDiskInfo() {
-            if (diskDataLoaded) return;
+        function loadDiskInfo(forceReload = false) {
+            if (diskDataLoaded && !forceReload) return;
             fetch('/api/disk-info')
             .then(response => response.json())
             .then(data => {
@@ -530,15 +673,37 @@ document.addEventListener('DOMContentLoaded', function() {
                     
                     diskDataLoaded = true;
                 } else {
-                    document.getElementById('disk-info-content').innerHTML = `<p style="color: #dc3545; font-weight: bold;"><i class="fas fa-exclamation-triangle"></i> Error: ${data.message}</p>`;
+                    const contentEl = document.getElementById('disk-info-content');
+                    contentEl.textContent = '';
+                    const p = document.createElement('p');
+                    p.style.color = '#dc3545';
+                    p.style.fontWeight = 'bold';
+                    const icon = document.createElement('i');
+                    icon.className = 'fas fa-exclamation-triangle';
+                    p.appendChild(icon);
+                    p.appendChild(document.createTextNode(' Error: ' + data.message));
+                    contentEl.appendChild(p);
                 }
             })
             .catch(err => {
-                document.getElementById('disk-info-content').innerHTML = `<p style="color: #dc3545; font-weight: bold;"><i class="fas fa-exclamation-triangle"></i> Error de red al consultar el disco.</p>`;
+                const contentEl = document.getElementById('disk-info-content');
+                contentEl.textContent = '';
+                const p = document.createElement('p');
+                p.style.color = '#dc3545';
+                p.style.fontWeight = 'bold';
+                const icon = document.createElement('i');
+                icon.className = 'fas fa-exclamation-triangle';
+                p.appendChild(icon);
+                p.appendChild(document.createTextNode(' Error de red al consultar el disco.'));
+                contentEl.appendChild(p);
             });
         }
+        window.refreshDiskInfo = function() {
+            diskDataLoaded = false;
+            loadDiskInfo(true);
+        };
         if (diskTabBtn) {
-            diskTabBtn.addEventListener('click', loadDiskInfo);
+            diskTabBtn.addEventListener('click', () => loadDiskInfo(false));
         }
     });
 
@@ -582,10 +747,8 @@ document.addEventListener('DOMContentLoaded', function() {
                 alert(data.message);
                 btn.innerHTML = originalText;
                 btn.disabled = false;
-                if(data.success) {
-                    diskDataLoaded = false;
-                    const diskTabBtn = document.querySelector('[data-tab="tab-disk"]');
-                    if (diskTabBtn) diskTabBtn.click();
+                if (data.success && typeof window.refreshDiskInfo === 'function') {
+                    window.refreshDiskInfo();
                 }
             })
             .catch(err => {

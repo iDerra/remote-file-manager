@@ -101,7 +101,7 @@
                     {% else %}
                         {% if item.is_video %}
                             <i class="fas fa-file-video icon" style="color: #9b59b6;"></i>
-                            <a href="javascript:void(0);" onclick="toggleVideoDetails('{{ loop.index }}', '{{ item.id_path }}', '{{ item.stream_url }}')">{{ item.name }}</a>
+                            <a href="javascript:void(0);" class="video-toggle-link" data-index="{{ loop.index }}" data-id-path="{{ item.id_path }}" data-stream-url="{{ item.stream_url }}">{{ item.name }}</a>
                         {% else %}
                             <i class="fas fa-file icon" style="color: #6c757d;"></i>
                             {{ item.name }}
@@ -110,7 +110,7 @@
                 </td>
                 <td>
                     {% if item.is_dir %}
-                        <button class="btn" onclick="calculateFolderSize('{{ item.id_path }}', this)" title="Calculate real size" style="padding: 2px 8px; font-size: 0.8em; background-color: #e9ecef; border: 1px solid #ced4da; border-radius: 4px; cursor: pointer; color: #495057;">
+                        <button type="button" class="btn calc-folder-size-btn" data-id-path="{{ item.id_path }}" title="Calculate real size" style="padding: 2px 8px; font-size: 0.8em; background-color: #e9ecef; border: 1px solid #ced4da; border-radius: 4px; cursor: pointer; color: #495057;">
                             <i class="fas fa-search"></i> Calculate
                         </button>
                     {% else %}
@@ -132,9 +132,8 @@
                     <a href="{{ item.download_url }}" title="Download {{ item.name|e }}">
                         <i class="fas {{ 'fa-file-archive' if item.is_dir else 'fa-download' }} icon" style="color: {{ '#e67e22' if item.is_dir else '#2ecc71' }};"></i>
                     </a>
-                    <form action="{{ url_for('actions.delete_item', item_to_delete_segment=item.id_path) }}" method="post" onsubmit="return confirm('Are you sure you want to delete \'{{ item.name|e }}\'? \n\nTHIS ACTION IS IRREVERSIBLE.');"
-                        style="display: inline-block;">
-                        <button type="submit" title="Delete {{ item.name|e }}">
+                    <form action="{{ url_for('actions.delete_item', item_to_delete_segment=item.id_path) }}" method="post" class="delete-item-form" data-item-name="{{ item.name }}" style="display: inline-block;">
+                        <button type="submit" title="Delete {{ item.name }}">
                             <i class="fas fa-trash-alt icon" style="color: #dc3545;"></i>
                         </button>
                     </form>
@@ -144,10 +143,10 @@
                 </td>
             </tr>
             {% if item.is_video %}
-            <tr id="video-details-{{ loop.index }}" class="video-details-row" style="display: none;">
+            <tr id="video-details-{{ loop.index }}" class="video-details-row" data-id-path="{{ item.id_path }}" style="display: none;">
                 <td colspan="5">
                     <div class="video-details-container">
-                        <div class="video-thumbnail" onclick="openVideoPlayer('{{ item.stream_url }}', '{{ item.id_path }}', '{{ item.name|e }}')">
+                        <div class="video-thumbnail" data-stream-url="{{ item.stream_url }}" data-id-path="{{ item.id_path }}" data-title="{{ item.name }}">
                             <canvas id="video-canvas-{{ loop.index }}" width="320" height="180"></canvas>
                             <i class="fas fa-play-circle play-overlay"></i>
                         </div>

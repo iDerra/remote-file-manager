@@ -97,9 +97,9 @@ def get_item_details(fs_root_path, parent_relative_path, item_name):
 
 def is_safe_path(base_fs_root, requested_relative_path):
     """
-    Checks if the resolved absolute path of a requested relative path
+    Checks if the resolved real path (following symlinks) of a requested relative path
     is genuinely within the defined base file system root.
-    This is a security measure to prevent directory traversal attacks (e.g., using '../').
+    This is a security measure to prevent directory traversal and symlink escape attacks.
 
     :param base_fs_root: The absolute path to the root directory that is being managed.
     :type base_fs_root: str
@@ -109,10 +109,15 @@ def is_safe_path(base_fs_root, requested_relative_path):
     :returns: True if the path is safe and within the base_fs_root, False otherwise.
     :rtype: bool
     """
-    base_path_abs = os.path.abspath(base_fs_root)
-    full_requested_path_abs = os.path.abspath(os.path.join(base_path_abs, os.path.normpath(requested_relative_path)))
-    
-    if full_requested_path_abs == base_path_abs or \
-       full_requested_path_abs.startswith(base_path_abs + os.sep):
+    if not base_fs_root or requested_relative_path is None:
+        return False
+
+    base_path_real = os.path.realpath(base_fs_root)
+    full_requested_path_real = os.path.realpath(
+        os.path.join(base_path_real, os.path.normpath(requested_relative_path))
+    )
+
+    if full_requested_path_real == base_path_real or \
+       full_requested_path_real.startswith(base_path_real + os.sep):
         return True
     return False
